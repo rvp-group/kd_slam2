@@ -152,6 +152,10 @@ namespace kd_slam {
     _tf_lidar_warning=false;
     _tf_imu_warning=false;
     auto reader = param_reader.value();
+    if (auto epub=std::dynamic_pointer_cast<event::EventPublisher>(reader)) {
+      epub->event_sinks=event_sinks;
+    }
+
     auto writer = param_writer.value();
     if (!reader) {
       std::cerr << "[TreeLoader_] no reader configured\n";
@@ -201,7 +205,7 @@ namespace kd_slam {
       t_read_msg += t_read;
       t_read_cum += t_read;
       if (!anon_msg) continue;
-      _reader_queue.push(anon_msg);
+      _reader_queue.push(std::move(anon_msg));
     }
     _reader_queue.push(nullptr); 
    _reader_queue.setDone();
@@ -237,7 +241,7 @@ namespace kd_slam {
     t_vox=0;
     t_vox_cum=0;
     std::shared_ptr<MessageBase> anon_msg;
-    while ((anon_msg=_reader_queue.pop())) {
+    while (_reader_queue.pop(anon_msg) && anon_msg) {
       if (auto msg = std::dynamic_pointer_cast<Message_<PointCloudDataType>>(anon_msg)) {
         auto out_msg=std::shared_ptr<Message_<InternalCloudData> > (new Message_<InternalCloudData>);
         out_msg->header=msg->header;
@@ -256,7 +260,7 @@ namespace kd_slam {
         t_vox_cum += t_vox;
         anon_msg=out_msg;
       } 
-      _voxelizer_queue.push(anon_msg);
+      _voxelizer_queue.push(std::move(anon_msg));
     }
     _voxelizer_queue.push(nullptr); 
     _voxelizer_queue.setDone();
@@ -273,7 +277,7 @@ namespace kd_slam {
     std::map<double, ImuData> imus;
     std::map<double, OdometryData> odometries;
     std::shared_ptr<MessageBase> anon_msg;
-    while ((anon_msg=_voxelizer_queue.pop())) {
+    while (_voxelizer_queue.pop(anon_msg) && anon_msg) {
       Runnable::waitRun();
       if (verbose) {
         cerr << "\rclouds: " << num_clouds
@@ -315,6 +319,7 @@ namespace kd_slam {
           pushEvent(ev);
           t_read_msg=0;
           if (_frame_queue) _frame_queue->push(std::move(f));
+          
         }
         continue;
       }

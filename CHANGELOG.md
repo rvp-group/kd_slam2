@@ -1,5 +1,84 @@
 # Changelog
 
+## v2.5 "No ROS for the Wicked" -- 2026-10-31
+### Algo
+- Gravity factor: gravity prior in the SLAM state and in BA (use_gravity, default on);
+  gravity chi2 can trigger PGO ("live gravity")
+- IMU: filter hidden in the gyro estimator, dumps biases; moving-start initialization
+- Voxelizer sliver filter: first scan skipped and excluded from the average scan duration
+  (stale point stamps on the first VBR scan poisoned the average and dropped all scans)
+- Tree: fixed unterminated construction on empty leaves
+- Tree: pruning now actually applies its parameters
+- Bundler: each factor is inserted only once
+- Factors: information matrices with NaN or negative eigenvalues are replaced by identity
+  (with a warning) instead of corrupting the optimization
+- reset logic reworked
+- stats: coverage and number of fixed leaves
+- Tree CPU: improved node storage trimming in prune (the CPU path now runs under 1 GB)
+- Descriptor: missing slots of shallow trees are zero padded.
+- SLAM: the forced odometry factor uses the motion model prior (passed to the aligner during the rematch)
+- Odometry motion model: tested; sigma_t/sigma_r used when the odometry carries no covariance
+
+### 2D path (experimental)
+- revived: SLAM and bundle run on the KUKA hall 7 log and the Hokuyo diag logs; config kd_slam2d.conf
+- rosbag2 reader: sensor_msgs/LaserScan support
+
+### Viewer / UI
+- event system cleaned up (events are immutable, no dual mechanism with the queue)
+- remote web client for log and stats; bundler in the web too; imgui removed
+- shaders statically compiled in the viewer
+- bundler viewer: `-g` (`-V` removed)
+- kd_live removed: live runs are kd_slam with a *_live.conf
+
+### Devices (kd_ouster -> kd_devices)
+- unified device interface and loggers; coherent recording format
+- package renamed kd_devices; sources split in core/ cam/ gps/ ouster/ kd_bridge/ apps/
+- DeviceBase is a srrg2 Configurable: device parameters are PARAMs, set then open
+- raw dumps: <ts>_<name>.dat (payloads) + .ts (host_ts channel offset size) + .json (device config,
+  ouster metadata verbatim); written by PacketLogger (single writer thread, bounded drop queue)
+- devserver: one binary for all devices, reads a config (DevServer + devices), one session and web
+  page per server; replaces camserver, gpsserver, ouserver
+- DeviceFile: replays a dump as a device (as fast as possible)
+- OusterSensor: read layer only (metadata + raw udp); sets udp_dest (auto) and lidar_mode via http
+- OusterParser: decoder from the old OusterLidar; organized clouds with all fields, both clocks, kd-free
+- OusterMessageReader (libkd_io_ouster): owns one device (live or file) and a parser;
+  live drops when the queue is full, replay blocks
+- ouread: debug tool, decodes a dump or a live sensor
+- removed: OusterLidar, dbuffer, OusterJsonLogger, nmea_logger
+- new: the squeezer converts an Ouster bag into a compact format that loses nothing KD uses,
+  with each point stored in 32 bits, and the unsqueezer replays it as a regular source
+- unsqueeze replay: optional range noise (noise_sigma, noise_seed); no-returns counted as empty,
+  printed with verbose
+- libkd_io_ouster has no ROS dependency
+
+### Infrastructure
+- generic TQueue_ replaces the frame, message and event queues
+- kd_net: fixed doubled blank line in requests with a body (POSTs were broken)
+- scripts/kd_runme.sh
+
+### Build
+- requires pulling srrg2_core again (fixed BOSS indexed BLOBs)
+
+### Eval (kd_eval_tools)
+- reports both ATE_VBR (the VBR leaderboard metric, sqrt of mean error) and ATE_RMSE
+- fixed GT lookup: poses were taken from the next GT stamp instead of interpolated
+  (inflated all NC numbers)
+- bugfix in trajectory compare
+
+### Configs
+- configs harmonized and cleaned; CPU variants generated (make_cpu_confs.sh)
+- handheld: single 1024 config for VBR, NC and FusionPortableV2 (IMU topic added)
+- drive: gravity on, info 1000
+- dl.conf: kd_devices/lib/libkd_io_ouster.so
+- new *_squeeze.conf (drive os1-64, handheld os0-1024) and *_live.conf
+- trees must be recomputed (tree construction and pruning changed); the shared Google folder now has
+  full clouds: squeezed sequences of VBR, NC and FusionPortable are small enough
+
+### Docs
+- README split into docs/: Build, Quick start, Ingesting the data, Quick guide, Batch experiments
+- quick start runs on squeezed sequences, no ROS
+- Ingesting the data: KD messages and their sources (live, boss, squeeze, bag)
+
 ## v2.4 -- 2026-10-06
 ### Algo
 - Loop closure: when a match is found all canonizations of the match are tested, not just the best one

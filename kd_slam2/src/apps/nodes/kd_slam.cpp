@@ -4,6 +4,7 @@
 #include "kd_io/kd_state_writer_.h"
 #include "instances_2d.h"
 #include "instances_3d.h"
+#include "kd_net/kd_http_server.h"
 
 using namespace srrg2_core;
 using namespace kd_slam;
@@ -34,7 +35,8 @@ static int run(PropertyContainerManager& manager,
                ArgumentString& a_input,
                ArgumentString& a_output_tum,
                ArgumentString& a_output_state,
-               ArgumentString& a_output_map) {
+               ArgumentString& a_output_map,
+               bool                      a_web) {
   using namespace std;
   using ProcType        = typename AppTraits::ProcType;
   using LoaderType      = typename AppTraits::LoaderType;
@@ -66,7 +68,6 @@ static int run(PropertyContainerManager& manager,
 
   FrameQueueBounded queue(4);
   loader->setFrameQueue(queue);
-  loader->run();
 
   KDAppRunner_<AppTraits> runner;
   runner.on_map_save = [&]() {
@@ -75,6 +76,17 @@ static int run(PropertyContainerManager& manager,
   };
 
   list<event::EventSinkPtr> sinks;
+  std::shared_ptr<KDHttpServer> web_server;
+  if (a_web) {
+    web_server.reset(new KDHttpServer);
+    web_server->runnable=proc.get();
+    auto collector=std::make_shared<kd_slam::map::MapFrameCollector_<typename ProcType::NodeType>>();
+    web_server->event_queue.event_sinks.push_back(collector);
+    collector->keep_geometry=true;
+    sinks.push_back(web_server);
+    
+  }
+  
   if (a_gl)     sinks.push_back(make_shared<typename AppTraits::GLDrawableType>());
   if (a_logger) sinks.push_back(make_shared<typename AppTraits::LoggerType>());
 
@@ -98,18 +110,29 @@ static int run(PropertyContainerManager& manager,
 
   runner.setup(proc, loader, sinks);
 
+  bool reset_requested=false;
+  auto on_reset = [&]() {
+    reset_requested=true;
+  };
+
   if (runner.viewer) {
     //runner.viewer->on_bundle    = [&]() { proc->bundle(); };
     //runner.viewer->on_ct_bundle = [&]() { proc->bundleCT(); };
     runner.viewer->on_map_save  = runner.on_map_save;
+    runner.viewer->on_reset  = on_reset;
   }
 
   bool first_frame=true;
   auto proc_loop = [&]() {
     pthread_setname_np(pthread_self(), "runner");
     while (true) {
-      auto frame = queue.pop();
-      if (!frame) {
+      if (reset_requested) {
+        proc->reset();
+        first_frame=true;
+        reset_requested=false;
+      }
+      FrameQueueBounded::ItemType frame;
+      if (!queue.pop(frame)) {
         proc->push(frame);
         break;
       }
@@ -128,7 +151,9 @@ static int run(PropertyContainerManager& manager,
     proc->printLoopStats(cerr);
   };
 
-
+  if (web_server)
+    web_server->run();
+  loader->run();
   runner.run(proc, loader, proc_loop);
   return 0;
 }
@@ -141,6 +166,7 @@ int main(int argc, char** argv) {
   ArgumentString a_proc        (&cmd, "p",    "proc",            "name of processor in config",   "sink");
   ArgumentFlag   a_2d          (&cmd, "2",    "two-dim",         "use 2D pipeline");
   ArgumentFlag   a_gl          (&cmd, "g",    "gl",              "enable GL viewer");
+  ArgumentFlag   a_web          (&cmd, "web",    "web-server",   "http for controlling the thing");
   ArgumentFlag   a_logger      (&cmd, "l",    "logger",          "enable event logger to stderr");
   ArgumentString a_input       (&cmd, "i",    "input",           "input bag or mcap file",        "");
   ArgumentString a_output_tum  (&cmd, "ot",   "output-tum",      "output TUM trajectory",         "");
@@ -155,8 +181,8 @@ int main(int argc, char** argv) {
   if (a_2d.isSet())
     return run<AppTraits2D>(manager, a_loader.value(), a_proc.value(),
                             a_gl.isSet(), a_logger.isSet(),
-                            a_input, a_output_tum, a_output_state, a_output_map);
+                            a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet());
   return run<AppTraits3D>(manager, a_loader.value(), a_proc.value(),
                           a_gl.isSet(), a_logger.isSet(),
-                          a_input, a_output_tum, a_output_state, a_output_map);
+                          a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet());
 }

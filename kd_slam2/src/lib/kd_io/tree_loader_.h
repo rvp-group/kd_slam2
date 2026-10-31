@@ -39,7 +39,7 @@ namespace kd_slam {
     using PointCloudType      = std::vector<typename PointTraits::PointType>;
     static constexpr int Dim  = NodeType_::Dim;
 
-    using EventLoadTree     = typename kd_slam::map::EventLoadTree_<NodeType_>;
+    using EventLoadTree     = typename kd_slam::map::EventLoadTree;
     
     struct InternalCloudData  {
       RosHeader header;
@@ -93,8 +93,8 @@ namespace kd_slam {
     void _reader_runner();
     void _voxelizer_runner();
     void _runner();
-    MessageQueueBounded _reader_queue;
-    MessageQueueBounded _voxelizer_queue;
+    MessageQueueBounded _reader_queue{100};
+    MessageQueueBounded _voxelizer_queue{100};
     double t_read = 0; 
     double t_tree = 0;
     double t_vox = 0;

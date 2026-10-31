@@ -1,6 +1,6 @@
 #pragma once
 #include "const_vel_motion_model_.h"
-#include "pose_integrator.h"
+#include "pose_integrator_.h"
 
 namespace kd_slam {
   namespace slam {
@@ -8,24 +8,27 @@ namespace kd_slam {
     template <typename TrackerType_>
     struct OdometryMotionModel_ : public ConstVelMotionModel_<TrackerType_> {
       using BaseType        = ConstVelMotionModel_<TrackerType_>;
+      static constexpr int Dim= BaseType::Dim;
+      using PoseIntegrator  = PoseIntegrator_<Dim>;
       using IsometryType    = typename BaseType::IsometryType;
       using PoseHessianType = typename BaseType::PoseHessianType;
       using Scalar          = typename BaseType::Scalar;
       using Frame           = typename BaseType::Frame;
-      static_assert(BaseType::Dim == 3, "OdometryMotionModel_ is 3D only");
-
+      
       PARAM(srrg2_core::PropertyFloat, sigma_nominal, "diagonal covariance at origin reset", 1e-4f, nullptr);
+      PARAM(srrg2_core::PropertyFloat, sigma_t, "translational variance per meter, when odometry has no covariance [m^2/m]", 1e-2f, nullptr);
+      PARAM(srrg2_core::PropertyFloat, sigma_r, "rotational variance per radian, when odometry has no covariance [rad^2/rad]", 1e-2f, nullptr);
 
       IsometryType prediction() override {
         const auto delta = _integrator.prediction();
         IsometryType result = IsometryType::Identity();
-        result.linear()      = delta.linear().cast<Scalar>();
-        result.translation() = delta.translation().cast<Scalar>();
+        result.linear()      = delta.linear().template cast<Scalar>();
+        result.translation() = delta.translation().template cast<Scalar>();
         return result;
       }
 
       PoseHessianType predictionCovariance() override {
-        return _integrator.predictionCovariance().cast<Scalar>();
+        return _integrator.predictionCovariance().template cast<Scalar>();
       }
 
       IsometryType priorXRef() const override { return _pose_prior_ref_in_kf; }
@@ -33,18 +36,20 @@ namespace kd_slam {
       IsometryType priorZ() const override {
         const auto delta = _integrator.priorDelta();
         IsometryType result = IsometryType::Identity();
-        result.linear()      = delta.linear().cast<Scalar>();
-        result.translation() = delta.translation().cast<Scalar>();
+        result.linear()      = delta.linear().template cast<Scalar>();
+        result.translation() = delta.translation().template cast<Scalar>();
         return result;
       }
 
       PoseHessianType priorOmega() const override {
-        return _integrator.predictionCovariance().inverse().cast<Scalar>();
+        return _integrator.predictionCovariance().inverse().template cast<Scalar>();
       }
 
       void doPredict(const Frame& frame) override {
         BaseType::doPredict(frame);
         _integrator.sigma_nominal = double(param_sigma_nominal.value());
+        _integrator.sigma_t = double(param_sigma_t.value());
+        _integrator.sigma_r = double(param_sigma_r.value());
         for (const auto& [ts, odom] : frame.odometries)
           _integrator.onOdometry(odom);
       }
@@ -63,6 +68,8 @@ namespace kd_slam {
         BaseType::reset();
         _pose_prior_ref_in_kf = IsometryType::Identity();
         _integrator.sigma_nominal = double(param_sigma_nominal.value());
+        _integrator.sigma_t = double(param_sigma_t.value());
+        _integrator.sigma_r = double(param_sigma_r.value());
         _integrator.reset();
       }
 

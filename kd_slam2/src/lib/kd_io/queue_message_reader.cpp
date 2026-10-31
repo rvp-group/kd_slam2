@@ -1,7 +1,7 @@
 #include "queue_message_reader.h"
 
 void QueueMessageReader::open() {
-  if (! q)
+  if (! message_queue)
     throw std::runtime_error ("no queue");
   good=true;
 }
@@ -15,8 +15,8 @@ bool QueueMessageReader::isOpen() const {
 }
 
 std::shared_ptr<MessageBase> QueueMessageReader::readOne(){
-  auto m=q->pop();
-  if (!m) {
+  std::shared_ptr<MessageBase> m;
+  if (!message_queue->pop(m) || !m) {
     good=false;
   }
   return m;

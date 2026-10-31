@@ -124,7 +124,6 @@ namespace kd_slam {
     using VPoint = typename Tree_<NodeType>::VPoint;
     using VectorType   = typename NodeType_::VectorType;
     // keyframes: fire EvAdded + EvKF (+ EvVel)
-    int prev_kf = -1;
     for (auto& [kf_idx, kf] : _keyframe_records) {
       std::vector<VPoint> vpoints;
       if (_loader && !kf.topic.empty() && kf.stamp_ns) {
@@ -140,8 +139,7 @@ namespace kd_slam {
         VectorType::Zero(),
         kf.topic, kf.bag_offset, kf.stamp_ns));
       pushEvent(std::make_shared<EvKF>(
-        kf.ts, kf_idx, prev_kf, kf.pose_in_kf, empty));
-      prev_kf = kf_idx;
+        kf.ts, kf_idx, kf.count, kf.pose_in_kf, empty));
     }
 
     // factors
@@ -164,8 +162,7 @@ namespace kd_slam {
         fr.reason,
         VectorType::Zero(),
         fr.topic, fr.bag_offset, fr.stamp_ns));
-      pushEvent(std::make_shared<EvOdom>(
-                                         fr.ts, fr.pose_in_kf, pose_global, empty, 0.));
+      pushEvent(std::make_shared<EvOdom>(fr.ts, fr.kf_ref, Odometry, fr.pose_in_kf, pose_global, empty, 0.));
     }
 
     // one final proc + done

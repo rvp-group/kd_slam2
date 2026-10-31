@@ -43,7 +43,8 @@ namespace kd_slam {
       sf->setVariableId(0, f->from_ref);
       sf->setVariableId(1, f->to_ref);
       sf->kd_factor = f.get();
-      _factor_graph->addFactor(sf);
+      if (! _factor_graph->addFactor(sf))
+        throw std::runtime_error("can't add a MV factor to fg");
       return true;
     }
 
@@ -66,7 +67,8 @@ namespace kd_slam {
       sf->setVariableId(2, f->to_ref);
       sf->setVariableId(3, f->vel_to_ref);
       sf->kd_factor = f.get();
-      _factor_graph->addFactor(sf);
+      if (! _factor_graph->addFactor(sf))
+        throw std::runtime_error("can't add a CT factor to fg");
       return true;
     }
 

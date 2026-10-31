@@ -1,3 +1,4 @@
+#include "gravity_factor.h"
 namespace kd_slam {
   
   void registerTreeTypes3D();
@@ -12,6 +13,8 @@ namespace kd_slam {
     registerICPCPUTypes3D();
     registerCTICPCPUTypes3D();
     registerSLAMTypes3D();
+    using GravityFactor=map::GravityFactor;
+    BOSS_REGISTER_CLASS(GravityFactor);
   }
 
 }

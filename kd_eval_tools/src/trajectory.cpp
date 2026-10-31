@@ -99,25 +99,30 @@ std::pair<bool, Isometry3f> Trajectory::getPoseByStamp(double ts, bool verbose) 
   std::pair<bool, Isometry3f> result;
   result.first=false;
   result.second.setIdentity();
-  auto lb=this->lower_bound(ts);
+  // lb: last key <= ts, ub: first key > ts
   auto ub=this->upper_bound(ts);
-  if(lb==this->end())
+  if(ub==this->begin())
     return result;
+  auto lb=std::prev(ub);
 
   if (! enable_interpolation) {
     result.first=true;
-    if (ub==this->end())
-      ub=lb;
-    if ( (ts-lb->first)<(ub->first-ts)) {
+    if (ub==this->end() || (ts-lb->first)<(ub->first-ts)) {
       result.second=lb->second;
     } else {
       result.second=ub->second;
     }
     return result;
   }
-  if (ub==this->end())
+  if (ub==this->end()) {
+    // past the last key, accept only an exact match
+    if (ts-lb->first<epsilon) {
+      result.first=true;
+      result.second=lb->second;
+    }
     return result;
-  
+  }
+
   result.first=true;
   double delta=(ub->first-lb->first);
   if (delta<epsilon){

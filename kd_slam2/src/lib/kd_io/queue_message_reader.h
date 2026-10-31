@@ -14,6 +14,6 @@ struct QueueMessageReader : public MessageReader {
   std::shared_ptr<MessageBase> readOne(const std::string& topic,
                                        uint64_t offset,
                                        uint64_t stamp_ns) override;
-  std::shared_ptr<MessageQueueBounded> q; // queue to drain
+  std::shared_ptr<MessageQueueBounded> message_queue; // queue to drain
   bool good=false;
 };

@@ -1,25 +1,22 @@
 #pragma once
-#include <queue>
-#include <mutex>
-#include <condition_variable>
 #include "event.h"
+#include "kd_slam/utils/tqueue_.h"
 
 namespace kd_slam {
   namespace event {
 
-    // std::queue of events
-    struct EventQueue: public EventPublisher, protected EventSource{
+    // buffers the events, flush() fans them out to the sinks
+    struct EventQueue: public EventPublisher {
       void pushEvent(EventBasePtr ev) override; // pushes it to the queue
-      void flush();
-      void setDone() override ;      
-      bool isDone() const override;
+      void flush();                             // publishes all queued events
+      bool pop(EventBasePtr& ev);               // takes one event, does not publish it
+
+      void setDone() override ;
+      bool isDone() const;
       size_t size() const;
     protected:
-      std::queue<EventBasePtr> q;
-      mutable std::mutex mtx;
-      mutable std::condition_variable cv;
-      bool is_done=false;
-      EventBasePtr popEvent() override; // called internally from flush 
+      utils::TQueue_<EventBasePtr> q{-1};       // unbounded
     };
+
   }
 }

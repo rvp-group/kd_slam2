@@ -42,12 +42,19 @@ namespace kd_slam {
       using SolverPGOFactorType            = typename MapTraits_<Node_>::SolverPGOFactorType;
       using SolverVelocityVariableType     = typename MapTraits_<Node_>::SolverVelocityVariableType;
       using SolverVelocityPriorFactorType  = typename MapTraits_<Node_>::SolverVelocityPriorFactorType;
+      using SolverGravityVariableType      = typename MapTraits_<Node_>::SolverGravityVariableType;
+      using SolverGravityFactorType        = typename MapTraits_<Node_>::SolverGravityFactorType;
+      
+      SolverGravityVariableType*           solver_gravity=nullptr;
+      static constexpr bool HasGravity     = MapTraits_<Node_>::HasGravity;
       
       struct Frame : public FrameTree {
         using InformationMatrixType = PoseHessianType;
         DescriptorType descriptor;
         IsometryType   pose_in_world;
         VelocityVectorType velocity=VelocityVectorType::Zero();
+        Eigen::Vector3f gravity=Eigen::Vector3f::Zero();
+        Eigen::Matrix3f gravity_info=Eigen::Matrix3f::Zero();
         static constexpr int Dim = Node_::Dim;
         mutable InformationMatrixType marginal_covariance;
         mutable Scalar marginal_determinant;
@@ -59,6 +66,7 @@ namespace kd_slam {
         SolverVariableType*            solver_variable       = nullptr;
         SolverVelocityVariableType*    solver_velocity       = nullptr;
         SolverVelocityPriorFactorType* solver_velocity_prior = nullptr;
+        SolverGravityFactorType*       solver_gravity_factor = nullptr;
         using FrameTree::ts;
         using FrameTree::tree;
         Frame(double ts,

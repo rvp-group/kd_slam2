@@ -33,8 +33,12 @@ target_link_libraries(traj_compare eval_lib)
 add_executable(traj_intcompare src/traj_intcompare.cpp)
 target_link_libraries(traj_intcompare eval_lib)
 
+
+add_executable(tum2spread src/tum2spread.cpp)
+target_link_libraries(tum2spread Eigen3::Eigen)
+
 # kitti2ros2bag and odom2tum (ROS) live in kd_slam2_ros
 # same install location as before: the scripts call lib/kd_eval_tools/<tool>
-install(TARGETS kitti_gt2tum kitti_tum2poses traj_compare traj_intcompare
+install(TARGETS kitti_gt2tum kitti_tum2poses traj_compare traj_intcompare tum2spread
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )

@@ -40,7 +40,6 @@ namespace kd_slam {
     inline size_t numNodes() const {return _num_nodes;}
 
     virtual void copyNodes(Tree_<NodeType>& other) const = 0;
-    
     struct VPoint{
       VectorType point;
       VectorType normal;

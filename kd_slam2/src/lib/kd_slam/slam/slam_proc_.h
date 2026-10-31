@@ -38,6 +38,7 @@ namespace kd_slam {
       using typename BaseType::SolverPGOFactorType;
       using typename BaseType::SolverVelocityVariableType;
       using typename BaseType::SolverVelocityPriorFactorType;
+
       using typename BaseType::PGOFactor;
       using typename BaseType::PGOFactorPtr;
       using typename BaseType::ICPType;
@@ -47,7 +48,6 @@ namespace kd_slam {
       using typename BaseType::SolverFactorBridge;
       using typename BaseType::SolverFactorBridgePtr;
       using typename BaseType::SolverVelocityPriorFactor;
-      using typename BaseType::EventFrameProcessed;
       using typename BaseType::EventFrameAdded;
       using typename BaseType::EventOdometry;
       using typename BaseType::EventVelocity;
@@ -55,8 +55,7 @@ namespace kd_slam {
       using EventKeyframeAdded = EventKeyframeAdded_<NodeType>;
       using EventFactorAdded   = EventFactorAdded_<NodeType>;
       using EventPGOOptimized  = EventPGOOptimized_<NodeType>;
-      using EventLoopSearch    = EventLoopSearch_<NodeType>;
-      using EventRelocalize    = EventRelocalize_<NodeType>;
+      static constexpr bool HasGravity    = BaseType::HasGravity;
 
 
       void addFrame(const FrameTreePtr& src) override;
@@ -91,6 +90,7 @@ namespace kd_slam {
       PARAM(srrg2_core::PropertyFloat, factor_min_inliers_ratio,     "min inlier ratio for factor creation",           0.3f, &_param_changed);
       PARAM(srrg2_core::PropertyFloat, factor_min_score,             "min score for factor creation",                  0.1f, &_param_changed);
       PARAM(srrg2_core::PropertyFloat, factor_slack,                 "covariance slack for factor chi2 test",          0.5f, &_param_changed);
+      PARAM(srrg2_core::PropertyBool,  use_gravity,                  "inject gravity factors from the motion model",   true, &_param_changed);
       PARAM(srrg2_core::PropertyFloat, covariance_propagate_trans_cond_diag, "translational condition number diagonal", 0.05f,  &_param_changed);
       PARAM(srrg2_core::PropertyFloat, covariance_propagate_rot_cond_diag,   "rotational condition number diagonal",   0.001f, &_param_changed);
       PARAM(srrg2_core::PropertyConfigurable_<AlignerBase>, local_aligner, "local aligner",        nullptr, &_param_changed);
@@ -138,8 +138,16 @@ namespace kd_slam {
                            const MatchThresholds& thresholds);
       bool relocalize();
       PGOFactorPtr seekLoops();
-      PGOFactorPtr makeFactor(FramePtr& from, FramePtr& to, KDFactorType ft, bool force = false);
-      PGOFactorPtr makeFactor(const Match& match, KDFactorType ft);
+      PGOFactorPtr makeFactor(FramePtr& from,
+                              FramePtr& to,
+                              KDFactorType ft,
+                              bool force = false,
+                              const IsometryType& prior_ref=IsometryType::Identity(),
+                              const IsometryType& prior_z=IsometryType::Identity(),
+                              const PoseHessianType& prior_omega=PoseHessianType::Zero());
+      
+      PGOFactorPtr makeFactor(const Match& match,
+                              KDFactorType ft);
 
       std::shared_ptr<AlignerBase> _local_aligner = nullptr;
       std::shared_ptr<AlignerBase> _loop_aligner  = nullptr;

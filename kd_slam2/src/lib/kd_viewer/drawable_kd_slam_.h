@@ -4,12 +4,14 @@
 #include "line_segments_vbo.h"
 #include "kd_slam/map/map_event_.h"
 #include "kd_slam/event/event_dispatcher.h"
+#include "kd_slam/event/event_queue.h"
 #include "kd_slam/utils/geometry_.h"
 #include <map>
 #include <set>
-#include <mutex>
 #include <memory>
 #include <list>
+#include <deque>
+#include <algorithm>
 #include "palette.h"
 
 namespace kd_slam {
@@ -20,7 +22,7 @@ namespace kd_slam {
     template <typename NodeType_>
     struct DrawableKDSlam_ :
       public DrawableBase,
-      public event::EventDispatcher {
+      public event::EventSink {
 
       using NodeType     = NodeType_;
       using IsometryType = typename NodeType_::IsometryType;
@@ -32,18 +34,16 @@ namespace kd_slam {
       using EvOdom  = EventOdometry_<NodeType_>;
       using EvFact  = EventFactorAdded_<NodeType_>;
       using EvPGO   = EventPGOOptimized_<NodeType_>;
-      using EvLoop  = EventLoopSearch_<NodeType_>;
-      using EvReloc = EventRelocalize_<NodeType_>;
+      using EvLoop  = EventLoopSearch;
+      using EvReloc = EventRelocalize;
+      using EvReset = EventReset;
       using EvFactChange = EventFactorChanged;
       using VPoint = typename Tree_<NodeType_>::VPoint;
-      
-      std::mutex draw_mutex;
+
+      std::shared_ptr<event::EventDispatcher> dispatcher;
       std::map<int, DrawableKDCloudPtr> _frames;
       std::map<int, int> _keyframes;
-      DrawableKDCloudPtr _rendered_cloud;
-      Eigen::Isometry3f  _rendered_camera_pose = Eigen::Isometry3f::Identity();
-      int  _rendered_kf_ref = -1;
-
+      Eigen::Isometry3f  _camera_pose = Eigen::Isometry3f::Identity();
       DrawableKDCloudPtr _current_cloud;
       int  _current_kf_ref = -1;
       int  _current_count=-1;
@@ -63,11 +63,13 @@ namespace kd_slam {
       std::set<int> _loop_spatial_indices;
       std::set<int> _loop_appearance_indices;
 
+      std::unique_ptr<LineSegmentsVBO> _segments;
+      kd_slam::event::EventQueue event_queue;
+      std::deque<kd_slam::event::EventBasePtr> _pending_events;
+
       std::set<int> _rendered_local_map_indices;
       std::set<int> _rendered_loop_spatial_indices;
       std::set<int> _rendered_loop_appearance_indices;
-
-      std::unique_ptr<LineSegmentsVBO> _segments;
 
       bool show_matches = true;
       bool show_cameras = true;
@@ -158,10 +160,11 @@ namespace kd_slam {
                                      Eigen::Vector3f(1.0, 0.0, 0.0),
                                      Eigen::Vector3f(0.5, 0.5, 0.2) };
 #endif
-      
+      void pushEvent(event::EventBasePtr e) override;
+      void setDone() override;
+      void update() override;
     private:
       KDStatus _status=KDStatus::Init;
-      std::list<std::shared_ptr<DrawableBase>> _pending_deletes;
       std::vector<PointNormal3fKDCloudVBO::PointType> _toVec3f(const std::vector<VPoint>& in) const;
       const PaletteFrame& _getKFPalette(int ref) const;
     };

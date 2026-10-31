@@ -1,5 +1,6 @@
 #include <iomanip>
 #include "kd_slam/utils/time_utils.h"
+#include "kd_slam/d3/gravity_factor.h"
 #pragma once
 namespace kd_slam {
   namespace slam {
@@ -26,14 +27,13 @@ namespace kd_slam {
 
       double t_rel = 0;
       if (f_loop) {
-        EventRelocalize ev_rel(_floating_frame->ts);
         _keyframe=std::static_pointer_cast<Frame>(_map->frame(f_loop->to_ref));
         _pose_in_kf=f_loop->Z_to_from*_pose_in_kf;
         _floating_frame->pose_in_world=_keyframe->pose_in_world*_pose_in_kf;
-        ev_rel.matched_ref=_keyframe->ref();
         _motion_model->onOriginReset(_pose_in_kf);
-        pushEvent(std::make_shared<EventRelocalize>(ev_rel));
         pushEvent(std::make_shared<EventOdometry>(_floating_frame->ts,
+                                                  _keyframe->ref(),
+                                                  Loop,
                                                  _pose_in_kf,
                                                  _floating_frame->pose_in_world,
                                                   f_loop->stats,
@@ -85,19 +85,24 @@ namespace kd_slam {
       _keyframe = _floating_frame;
       _map->addFrame(_keyframe);
       if (_solver) {
+        /* velocity*/
         auto var = std::make_shared<SolverVariableType>();
         var->setGraphId(_keyframe->ref());
         var->setEstimate(_keyframe->pose_in_world);
         if (fix_frame)
           var->setStatus(srrg2_solver::VariableBase::Fixed);
-        factorGraph()->addVariable(var);
+        if (!factorGraph()->addVariable(var) ) {
+          throw std::runtime_error ("pose variable cant be added to fg");
+        }
         _keyframe->solver_variable = var.get();
 
         int vel_ref = MAX_FRAMES + _keyframe->ref();
         auto vel_var = std::make_shared<SolverVelocityVariableType>();
         vel_var->setGraphId(vel_ref);
         vel_var->setEstimate(_keyframe->velocity);
-        factorGraph()->addVariable(vel_var);
+        if (!factorGraph()->addVariable(vel_var) ) {
+          throw std::runtime_error ("vel variable cant be added to fg");
+        }
         _keyframe->solver_velocity = vel_var.get();
         vel_var->setStatus(srrg2_solver::VariableBase::Fixed);
 
@@ -106,37 +111,61 @@ namespace kd_slam {
         prior->setMeasurement(_keyframe->velocity);
         prior->setInformationMatrix(
           SolverVelocityPriorFactorType::InformationMatrixType::Identity() * this->_optimizer_params.velocity_prior_info);
-        factorGraph()->addFactor(prior);
+        if (!factorGraph()->addFactor(prior) ) {
+          throw std::runtime_error ("vel prior cant be added to fg");
+        }
         prior->setEnabled(false);
         _keyframe->solver_velocity_prior = prior.get();
 
+        /* gravity */
+        if constexpr(HasGravity) {
+          if (! _map->solver_gravity) {
+            auto g = std::make_shared<srrg2_solver::VariableVector3>();
+            _map->solver_gravity=g.get();
+            g->setGraphId(2*MAX_FRAMES);
+            g->setEstimate(Eigen::Vector3f(0,0,1));
+            if (!factorGraph()->addVariable(g) ) {
+              throw std::runtime_error ("gravity variable cant be added to fg");
+            }
+          }
+          srrg2_solver::VariableVector3* g_ptr=_map->solver_gravity;
+          if (param_use_gravity.value() && !_keyframe->gravity.isZero()){
+            //cerr << "Added gravity prior: " << _keyframe->gravity.transpose() << endl;
+            auto f= std::make_shared<map::GravityFactor>();
+            f->setMeasurement(_keyframe->gravity);
+            f->setInformationMatrix(_keyframe->gravity_info);
+            f->setVariableId(0,var->graphId());
+            f->setVariableId(1,g_ptr->graphId());
+            _keyframe->solver_gravity_factor=f.get();
+            if (!factorGraph()->addFactor(f) ) {
+              throw std::runtime_error ("gravity factor cant be added to fg");
+            }
+            f->compute(true,true);
+            _pending_chi2+=f->stats().chi;
+          }
+        }
       }
-
+      const auto prior_ref   = _motion_model->priorXRef();
+      const auto prior_z     = _motion_model->priorZ();
+      const auto prior_omega = _motion_model->priorOmega();
       _motion_model->onOriginReset(IsometryType::Identity());
       if (_descriptor_matcher)
         _descriptor_matcher->addDescriptor(_keyframe->descriptor, _keyframe->ref());
 
       if (previous_keyframe) {
         PGOFactorPtr f_ptr;
-        if (_odom_aligner->alignerType() == AlignerCTICP) {
-        
-          Match m(previous_keyframe, _keyframe);
-          m.initFromGraph();
-          m.rematch(*_local_aligner, _slam_params.factor_thresholds, Odometry);
-          f_ptr = makeFactor(m, Odometry);
-        } else {
-           f_ptr = makeFactor(previous_keyframe, _keyframe, Odometry, true);
-        }
+        // we rematch only with inliers to get clean stats
+        f_ptr = makeFactor(previous_keyframe, _keyframe, Odometry, true, prior_ref, prior_z, prior_omega);
         pushEvent(std::make_shared<EventKeyframeAdded>(_keyframe->ts,
                                                        _keyframe->ref(),
-                                                       previous_keyframe->ref(),
+                                                       _keyframe->frame_count,
                                                        _keyframe->pose_in_world,
                                                        f_ptr->stats));
         addFactor(f_ptr);
       } else {
         pushEvent(std::make_shared<EventKeyframeAdded>(_keyframe->ts,
                                                        _keyframe->ref(),
-                                                       -1,
+                                                       _keyframe->frame_count,
                                                        _keyframe->pose_in_world,
                                                        ICPStats()));
       }

@@ -89,6 +89,12 @@ namespace kd_slam {
       using SolverPGOFactorType            = srrg2_solver::SE2PosePoseLeftErrorFactorAD;
       using SolverVelocityVariableType     = srrg2_solver::VariableVector3;
       using SolverVelocityPriorFactorType  = VelocityPriorFactor_<srrg2_solver::VariableVector3>;
+
+      using SolverGravityVariableType      = void;
+      using SolverGravityFactorType        = void;
+      using SolverGravityInfoType          = void;
+      static constexpr bool HasGravity     = false;
+
     };
   }
 }

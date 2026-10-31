@@ -25,6 +25,10 @@ namespace kd_slam {
       for (auto [ref, fr_]: _map->frames()) {
         auto frame = std::dynamic_pointer_cast<Frame>(fr_);
         if (!frame) continue;
+        if constexpr (MapType::HasGravity) {
+          if (frame->solver_gravity_factor)
+            frame->solver_gravity_factor->setEnabled(param_use_gravity.value());
+        }
         if (frame->solver_variable->status() == srrg2_solver::VariableBase::Fixed) {
           frame->solver_velocity_prior->setEnabled(false);
           frame->solver_velocity->setStatus(srrg2_solver::VariableBase::Fixed);
@@ -55,7 +59,7 @@ namespace kd_slam {
         fac.vel_to_ref           = MAX_FRAMES + fac.to_ref;
         fac.tree_fixed           = from_frame->tree.get();
         fac.tree_moving          = to_frame->tree.get();
-        fac.disable_hit_ratio = force_valid ? 0 : _ba_params.ba_disable_hit_ratio;
+        fac.disable_hit_ratio = force_valid ? -1.f : _ba_params.ba_disable_hit_ratio;
         addFactor(std::make_shared<MultiViewCTICPFactor>(fac));
         ++num_added;
       }

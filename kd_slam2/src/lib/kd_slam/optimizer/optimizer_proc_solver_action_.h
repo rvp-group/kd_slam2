@@ -25,13 +25,12 @@ namespace kd_slam {
           optimizer->sync();
           optimizer->pushOptimizeEvent(optimizer->currentStamp(), os.str());
           optimizer->pushFactorUpdateEvents();
+          if (status == CTICPBundling)
+            optimizer->pushFrameEvents();
           optimizer->pushFrameProcessedEvent(optimizer->currentStamp(), status);
         } else {
           optimizer->pushOptimizeEvent(optimizer->currentStamp(), os.str());
         }
-        if (status != CTICPBundling)
-          return;
-        optimizer->pushFrameEvents();
       }
     };
 

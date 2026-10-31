@@ -1,9 +1,6 @@
 #include "glfw_viewer.h"
 #include <iostream>
 #include <cmath>
-#include "imgui/imgui.h"
-#include "imgui/examples/imgui_impl_glfw.h"
-#include "imgui/examples/imgui_impl_opengl3.h"
 
 namespace kd_slam {
 
@@ -71,18 +68,6 @@ namespace kd_slam {
     glfwSetScrollCallback(window, scroll_callback);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
 
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
-      cerr << "Failed to initialize GLAD\n";
-      exit(-1);
-    }
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    ImGui_ImplGlfw_InitForOpenGL(window, false); // don't override our callbacks
-    ImGui_ImplOpenGL3_Init("#version 330");
-
-
     camera_pose.setIdentity();
     camera_pose.translation() << 0.f, 0.f, 30.f;
   }
@@ -104,15 +89,7 @@ namespace kd_slam {
       glEnable(GL_DEPTH_TEST);
 
       _drawScene();
-      ImGui_ImplOpenGL3_NewFrame();
-      ImGui_ImplGlfw_NewFrame();
-      ImGui::NewFrame();
-      if (_draw_hud)
-        _drawHUD(_getHUD());
-      if (_draw_log)
-        _drawLog(_getLog());
-      ImGui::Render();
-      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
       glfwSwapBuffers(window);
 
       glfwPollEvents();
@@ -156,12 +133,6 @@ namespace kd_slam {
       case GLFW_KEY_DOWN:
         axis = Eigen::Vector3f::UnitX();
         angle = -rot_step; break;
-      case GLFW_KEY_H:
-        _draw_hud=!_draw_hud;
-        return true;
-      case GLFW_KEY_L:
-        _draw_log=!_draw_log;
-        return true;
 
       default: return false;
       }
@@ -226,7 +197,6 @@ namespace kd_slam {
 
     Eigen::Vector2f prev = v->current_mouse;
     v->current_mouse << float(xposIn), float(yposIn);
-    if (ImGui::GetIO().WantCaptureMouse) return;
     if (v->manipulation_mode == None) return;
 
     Eigen::Vector2f delta = v->current_mouse - prev;  // positive = right / down in screen
@@ -254,9 +224,6 @@ namespace kd_slam {
   }
 
   void GLFWViewer::scroll_callback(GLFWwindow* window, double xoffset, double yoffset) {
-    ImGui_ImplGlfw_ScrollCallback(window, xoffset, yoffset);
-    if (ImGui::GetIO().WantCaptureMouse) return;
-
     GLFWViewer* v = static_cast<GLFWViewer*>(glfwGetWindowUserPointer(window));
     if (!v) throw std::runtime_error("no viewer");
     // scroll up (yoffset > 0) -> zoom in -> forward = camera_pose -Y
@@ -267,9 +234,6 @@ namespace kd_slam {
   }
 
   void GLFWViewer::mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
-    ImGui_ImplGlfw_MouseButtonCallback(window, button, action, mods);
-    if (ImGui::GetIO().WantCaptureMouse) return;
-
     GLFWViewer* v = static_cast<GLFWViewer*>(glfwGetWindowUserPointer(window));
     if (!v) throw std::runtime_error("no viewer");
     (void)mods;
@@ -284,105 +248,14 @@ namespace kd_slam {
   }
 
   void GLFWViewer::key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
-    ImGui_ImplGlfw_KeyCallback(window, key, scancode, action, mods);
-
     GLFWViewer* v = static_cast<GLFWViewer*>(glfwGetWindowUserPointer(window));
     if (!v) throw std::runtime_error("no viewer");
 
-    // H and L toggle HUD/log regardless of ImGui focus
-    if (action == GLFW_PRESS) {
-      if (key == GLFW_KEY_H) { v->_draw_hud = !v->_draw_hud; return; }
-      if (key == GLFW_KEY_L) { v->_draw_log = !v->_draw_log; return; }
-    }
-
-    if (ImGui::GetIO().WantCaptureKeyboard)
-      return;
     v->handleKey(key, scancode, action, mods);
   }
 
   GLFWViewer::~GLFWViewer() {
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui::DestroyContext();
-
   }
 
 
-
-  void GLFWViewer::_drawHUD(const char* hud_text) {
-    if (! hud_text)
-      return;
-
-    ImVec2 screen = ImGui::GetIO().DisplaySize;
-    float hud_border=10;
-    float line_height = ImGui::GetTextLineHeightWithSpacing();
-    float hud_height = _hud_lines * line_height + ImGui::GetStyle().WindowPadding.y *2;
-    ImGui::SetNextWindowPos({hud_border, hud_border});
-    ImGui::SetNextWindowBgAlpha(0.6f);
-    ImGui::SetNextWindowSize({(screen.x-hud_border)*_hud_width, hud_height});
-    ImGui::Begin("##hud", nullptr,
-                 ImGuiWindowFlags_NoDecoration |
-                 ImGuiWindowFlags_NoResize |
-                 ImGuiWindowFlags_NoNav);
-
-    if (ImGui::IsWindowHovered()) {
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_DOWN))
-        _hud_lines = std::min(_hud_lines + 1, 50);
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_UP))
-        _hud_lines = std::max(_hud_lines - 1, 1);
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_RIGHT)) {
-        _hud_width+=0.05;
-        _hud_width=std::min(1.f, _hud_width);
-      }
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_LEFT)) {
-        _hud_width-=0.05;
-        _hud_width=std::max(0.1f, _hud_width);
-      }
-    }
-
-    ImGui::TextUnformatted(hud_text);
-    ImGui::End();
-
-  }
-
-  void GLFWViewer::_drawLog(const std::list<std::string>& log) {
-    ImVec2 screen = ImGui::GetIO().DisplaySize;
-    int max_lines=_log_lines;
-    float log_border=10;
-    float line_height = ImGui::GetTextLineHeightWithSpacing();
-    float log_height = max_lines * line_height + ImGui::GetStyle().WindowPadding.y * 2;
-
-    ImGui::SetNextWindowPos({log_border, screen.y-log_border-log_height});
-    ImGui::SetNextWindowBgAlpha(0.6f);
-    ImGui::SetNextWindowSize({(screen.x-log_border)*_log_width, log_height});
-    ImGui::Begin("##log", nullptr,
-                 ImGuiWindowFlags_NoDecoration |
-                 ImGuiWindowFlags_NoResize |
-                 ImGuiWindowFlags_NoNav);
-
-    if (ImGui::IsWindowHovered()) {
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_UP))
-        _log_lines = std::min(_log_lines + 1, 50);
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_DOWN))
-        _log_lines = std::max(_log_lines - 1, 1);
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_RIGHT)) {
-        _log_width+=0.05;
-        _log_width=std::min(1.f, _log_width);
-      }
-      if (ImGui::IsKeyPressed((ImGuiKey)GLFW_KEY_LEFT)) {
-        _log_width-=0.05;
-        _log_width=std::max(0.1f, _log_width);
-      }
-    }
-    for (auto it=log.rbegin();
-         it!=log.rend() && max_lines;
-         ++it) {
-      ImGui::TextUnformatted(it->c_str());
-      --max_lines;
-    }
-    ImGui::End();
-
-  }
-
-  std::list<std::string> GLFWViewer::_empty;
 } // namespace kd_slam

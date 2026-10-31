@@ -33,9 +33,11 @@ namespace kd_slam {
     using SolverPGOFactorType        = typename MapType::SolverPGOFactorType;
     using SolverMultiviewICPFactorType   = map::MultiViewICPFactor_<NodeType_>;
     using SolverMultiviewCTICPFactorType = map::MultiViewCTICPFactor_<NodeType_>;
+    using SolverGravityVariableType      = typename MapType::SolverGravityVariableType;
+    using SolverGravityFactorType      = typename MapType::SolverGravityFactorType;
 
     using GeometryTraits             = typename NodeType_::Traits::GeometryTraits;
-
+    static constexpr bool HasGravity = MapType::HasGravity;
     
     std::string graph_filename = filename_prefix + std::string("_map.boss");
     std::string tree_filename  = filename_prefix + std::string("_map_kd");
@@ -46,7 +48,11 @@ namespace kd_slam {
     std::map<int, SolverVelocityVariableType*> vel_vars;
     std::map<int, SolverVelocityPriorFactorType*>  vel_priors;
     std::map<int, SolverVariableType*>          pose_vars;
-
+    std::map<int, SolverGravityFactorType*>  gravity_factors;
+    SolverGravityVariableType* solver_gravity=nullptr;
+    if constexpr(HasGravity) {
+      solver_gravity=dynamic_cast<SolverGravityVariableType*>(factor_graph->variable(2*MAX_FRAMES));
+    }
     for (auto v_it : factor_graph->variables()) {
       if (auto v_pose = dynamic_cast<SolverVariableType*>(v_it.second)) {
         pose_vars[v_pose->graphId()] = v_pose;
@@ -59,8 +65,19 @@ namespace kd_slam {
       if (auto f_prior = dynamic_cast<SolverVelocityPriorFactorType*>(f_it.second)) {
         vel_priors[f_prior->variableId(0) - MAX_FRAMES] = f_prior;
       }
+      if constexpr(HasGravity) {
+        if (auto f_gravity = dynamic_cast<SolverGravityFactorType*>(f_it.second)) {
+          gravity_factors[f_gravity->variableId(0)] = f_gravity;
+          if (f_gravity->variableId(1)!=2*MAX_FRAMES) {
+            throw std::runtime_error("gravity bookkeeping error in load!");
+          }
+        }
+      }
     }
-    
+
+    if constexpr(HasGravity)
+      frame_graph->solver_gravity=solver_gravity;
+
     // read keyframe trees from BAG and populate _frame_graph
     using LoaderTraits = KDTreeLoaderTraits_<NodeType_>;
     using TreeDataType = typename LoaderTraits::TreeDataType;
@@ -92,8 +109,15 @@ namespace kd_slam {
       if (vp_it!=vel_priors.end()) {
         frame->solver_velocity_prior=vp_it->second;
       } 
-
-        
+      if constexpr (HasGravity) {
+        auto gf_it=gravity_factors.find(ref);
+        if (gf_it!=gravity_factors.end()){
+          auto gf=gf_it->second;
+          frame->solver_gravity_factor=gf;
+          frame->gravity=gf->measurement();
+          frame->gravity_info=gf->informationMatrix();
+        }
+      }
       frame_graph->addFrame(frame);
       assert(ref==frame->ref() && "ref mismatch");
     }

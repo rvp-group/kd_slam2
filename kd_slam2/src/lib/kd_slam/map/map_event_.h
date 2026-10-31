@@ -10,22 +10,15 @@ namespace kd_slam {
   namespace map {
     using namespace event;
     
-    template <typename NodeType_>
-    struct Event_: public event::EventBase {
-      using NodeType = NodeType_;
-      using Scalar       = typename NodeType_::Scalar;
-      using VectorType   = typename NodeType_::VectorType;
-      using IsometryType = typename NodeType_::IsometryType;
-      using ICPStats     = kd_slam::icp::ICPStats_<Scalar>;
 
-      double ts = 0;
-      Event_(double ts_=0): ts(ts_) {}
-    };
-
+    // spawned when a new frame enters the game
+    // it carries the geometry of the floating tree
+    // The key of a frame its the cloud count, that always increases
+    // subsequent FrameAdded to the same key cause the overwrite of the data
+    // and the reparenting to  the kf_ref  if > -1
     enum FrameAddedReason {FrameAddedPlaceholder, FrameAddedCloud, FrameAddedDeskew, FrameAddedReplay};
-    
     template <typename NodeType_>
-    struct EventFrameAdded_: public Event_<NodeType_> {
+    struct EventFrameAdded_: public EventBase {
       using NodeType     = NodeType_;
       using VectorType   = typename NodeType_::VectorType;
       using IsometryType = typename NodeType_::IsometryType;
@@ -42,7 +35,7 @@ namespace kd_slam {
                        const std::string& topic_ = {},
                        uint64_t bag_offset_ = 0,
                        uint64_t stamp_ns_ = 0):
-        Event_<NodeType_>(ts_),
+        EventBase(ts_),
         kf_ref(kf_ref_),
         count(count_),
         pose_in_kf(pose_in_kf_),
@@ -63,8 +56,8 @@ namespace kd_slam {
       uint64_t stamp_ns = 0;
       void print(std::ostream& os) const override {
         using namespace std;
-        os << "\r[FRAME]: #" << fixed << setprecision(3) << this->ts
-           << " #" << count
+        os << "[FRAME] | ts: " << fixed << setprecision(3) << this->ts
+           << " cnt:" << count
            << " kf_ref: " << kf_ref
            << " ev [" << eigenvalues.transpose() << "]";
       }
@@ -74,32 +67,37 @@ namespace kd_slam {
       TreeBasePtr _tree;
     };
 
+    // spawned when a new frame enters the game
+    // it carries the geometry of the floating tree
+    // The key of a frame its the cloud count, that always increases
+    // subsequent FrameAdded to the same key cause the overwrite of the data
+    // and the reparenting to  the kf_ref  if > -1
     template <typename NodeType_>
-    struct EventKeyframeAdded_: public Event_<NodeType_> {
+    struct EventKeyframeAdded_: public EventBase {
       using NodeType     = NodeType_;
       using Scalar       = typename NodeType::Scalar;
       using IsometryType = typename NodeType::IsometryType;
-      using ICPStats     = typename Event_<NodeType_>::ICPStats;
-      EventKeyframeAdded_(double ts_, int
-                          kf_ref_,
-                          int prev_kf_,
+      using ICPStats     = typename kd_slam::icp::ICPStats_<Scalar>;
+      EventKeyframeAdded_(double ts_,
+                          int kf_ref_,
+                          int count_,
                           const IsometryType& pose_global_,
                           const ICPStats& stats_):
-        Event_<NodeType_>(ts_),
+        EventBase(ts_),
         kf_ref(kf_ref_),
-        prev_kf(prev_kf_),
+        count(count_),
         pose_global(pose_global_),
         stats(stats_){}
       int kf_ref;
-      int prev_kf;
+      int count;
       IsometryType pose_global;
       ICPStats stats;
       void print(std::ostream& os) const override {
         using namespace std;
         int num_leaves=stats.num_inliers+stats.num_outliers+stats.num_bad;
         Scalar inlier_frac=(Scalar)stats.num_inliers/(Scalar)num_leaves;
-        os << "\r[KEYFRAME]:" << fixed << setprecision(3) << this->ts
-           << " old_ref: " << prev_kf
+        os << "[KEYFRAME] |:" << fixed << setprecision(3) << this->ts
+           << " count: " << count
            << " new_ref: " << kf_ref
            << " PiW: " << pose_global.translation().transpose()
            << " inl: " << stats.num_inliers << "/" << num_leaves
@@ -110,33 +108,40 @@ namespace kd_slam {
     };
 
     template <typename NodeType_>
-    struct EventOdometry_: public Event_<NodeType_> {
+    struct EventOdometry_: public EventBase {
       using NodeType     = NodeType_;
       using Scalar       = typename NodeType::Scalar;
       using IsometryType = typename NodeType::IsometryType;
-      using ICPStats     = typename Event_<NodeType_>::ICPStats;
+      using ICPStats     = typename kd_slam::icp::ICPStats_<Scalar>;
       using VelocityVectorType = typename NodeType::Traits::GeometryTraits::VelocityVectorType;
       EventOdometry_(double ts_,
+                     int kf_ref_,
+                     KDFactorType type_,
                      const IsometryType& pose_in_kf_,
                      const IsometryType& pose_global_,
                      const ICPStats& stats_,
                      const Scalar coverage_,
                      const std::vector<ICPStats>& moving_stats_=std::vector<ICPStats>()):
-        Event_<NodeType_>(ts_),
+        EventBase(ts_),
+        kf_ref(kf_ref_),
+        type(type_),
         pose_in_kf(pose_in_kf_),
         pose_global(pose_global_),
         stats(stats_),
         coverage(coverage_),
         moving_stats(moving_stats_){}
-      
+
+      int kf_ref=-1;
+      KDFactorType type;
       IsometryType pose_in_kf;
       IsometryType pose_global;
       ICPStats stats;
       Scalar   coverage;
+ 
       std::vector<ICPStats> moving_stats;
       void print(std::ostream& os) const override {
         using namespace std;
-        os << " | ODOM:" << fixed << setprecision(3)
+        os << "[ODOMETRY] |:" << fixed << setprecision(3)
            << " PiK: " << pose_in_kf.translation().transpose()
            << " PiW: " << pose_global.translation().transpose()
            << " inl: " << stats.inlierRatio()
@@ -147,29 +152,34 @@ namespace kd_slam {
     };
 
     template <typename NodeType_>
-    struct EventVelocity_: public Event_<NodeType_> {
+    struct EventVelocity_: public EventBase {
       using NodeType     = NodeType_;
       using Scalar       = typename NodeType::Scalar;
       using IsometryType = typename NodeType::IsometryType;
-      using ICPStats     = typename Event_<NodeType_>::ICPStats;
+      using ICPStats     = typename kd_slam::icp::ICPStats_<Scalar>;
       using VelocityVectorType = typename NodeType::Traits::GeometryTraits::VelocityVectorType;
+      // Predicted: from the motion model, applied to the cloud before alignment
+      // Correction: estimated by CT-ICP on the cloud already deskewed with the prediction
+      enum Kind {Predicted, Correction};
       EventVelocity_(double ts_,
                      int count_,
-                     VelocityVectorType vel):
-        Event_<NodeType_>(ts_),
+                     VelocityVectorType vel,
+                     Kind kind_=Predicted):
+        EventBase(ts_),
         count(count_),
-        velocity(vel){}
+        velocity(vel),
+        kind(kind_){}
       int count=-1;
       VelocityVectorType velocity = VelocityVectorType::Zero();
+      Kind kind=Predicted;
       void print(std::ostream& os) const override {
         using namespace std;
-        os << "VEL" << fixed << setprecision(3) << velocity.transpose() <<endl;
+        os << (kind==Predicted ? "[VEL pred] |" : "[VEL corr] |")
+           << fixed << setprecision(3) << velocity.transpose();
       }
     };
 
-    template <typename NodeType_>
-    struct EventFrameProcessed_: public Event_<NodeType_> {
-      using NodeType     = NodeType_;
+    struct EventFrameProcessed: public EventBase {
       KDStatus   status;
       double       t_align = 0;
       double       t_prop  = 0;
@@ -177,8 +187,8 @@ namespace kd_slam {
       double       t_rel   = 0;
       double       t_opt   = 0;
       double       pending_chi = 0;
-      EventFrameProcessed_(KDStatus st, double ta, double tp, double tl, double tr, double to=0, double pchi=0, double ts_=0):
-        Event_<NodeType_>(ts_),
+      EventFrameProcessed(KDStatus st, double ta, double tp, double tl, double tr, double to=0, double pchi=0, double ts_=0):
+        EventBase(ts_),
         status(st),
         t_align(ta),
         t_prop(tp),
@@ -189,14 +199,14 @@ namespace kd_slam {
 
       void print(std::ostream& os) const override {
         using namespace std;
-        os << " ts:" << fixed << setprecision(3) << this->ts
-           << " " << KDStatusStr[status]
-           << " ta:" << setprecision(1) << t_align
-           << " tp:" << t_prop
-           << " tl:" << t_loop
-           << " tr:" << t_rel
-           << " to:" << t_opt
-           << " pchi:" << pending_chi << "\n";
+        os << "[PROC] | ts:" << fixed << setprecision(3) << this->ts
+           << " status: " << KDStatusStr[status]
+           << " ta: " << setprecision(1) << t_align
+           << " tp: " << t_prop
+           << " tl: " << t_loop
+           << " tr: " << t_rel
+           << " to: " << t_opt
+           << " pchi: " << pending_chi;
       }
     };
 
@@ -206,14 +216,15 @@ namespace kd_slam {
       EventFactorChanged(size_t k, bool e): key(k), enabled(e){}
       void print(std::ostream& os) const override {
         using namespace std;
-        os << " FactorChanged key: " << key << " status:" << enabled << endl;
+        os << "[FAC_CH] | key: " << key << " status: " << enabled;
       }
     };
     
     template <typename NodeType_>
-    struct EventFactorAdded_: public Event_<NodeType_> {
+    struct EventFactorAdded_: public EventBase {
       using NodeType        = NodeType_;
-      using ICPStats        = typename Event_<NodeType_>::ICPStats;
+      using Scalar          = typename NodeType::Scalar;
+      using ICPStats        = typename kd_slam::icp::ICPStats_<Scalar>;
       using IsometryType    = typename NodeType::IsometryType;
       using PoseHessianType = typename NodeType::PoseHessianType;
 
@@ -233,7 +244,7 @@ namespace kd_slam {
                         const ICPStats& sta,
                         KDFactorType ty,
                         size_t k): 
-        Event_<NodeType_>(ts_)
+        EventBase(ts_)
       {
         from_ref=f_ref;
         to_ref=t_ref;
@@ -245,65 +256,67 @@ namespace kd_slam {
       }
 
       void print(std::ostream& os) const override {
-        const char* types_str[]={"Odometry", "Relocalize", "Loop"};
-        os << "\r[FACTOR" << types_str[type] << "] " << from_ref << " <-> " << to_ref << "\n";
+        os << "[FACTOR] | type:" << KDFactorTypeStr[type] << " from: "<< from_ref << " to: " << to_ref << "[ ";
+        for (int i=0; i<PoseHessianType::RowsAtCompileTime; ++i)
+          os << omega_from_to(i,i) << " ";
+        os << "]";
       }
     };
 
     
     template <typename NodeType_>
-    struct EventPGOOptimized_: public Event_<NodeType_> {
+    struct EventPGOOptimized_: public EventBase {
       using NodeType     = NodeType_;
       using IsometryType = typename NodeType::IsometryType;
       std::map<int, IsometryType> poses_after;
       std::string message;
       EventPGOOptimized_(double ts_, std::map<int, IsometryType> poses, const std::string& msg=""):
-        Event_<NodeType_>(ts_),
+        EventBase(ts_),
         poses_after(std::move(poses)),
         message(msg)
       {}
       void print(std::ostream& os) const override {
-        os << "\r[PGO] optimized " << poses_after.size() << " frames" << "\n";
+        os << "[PGO_OPT] num_poses: " << poses_after.size();
       }
     };
 
-    template <typename NodeType_>
-    struct EventLoopSearch_: public Event_<NodeType_> {
-      
-      using NodeType = NodeType_;
-      using Scalar   = typename NodeType::Scalar;
-      EventLoopSearch_(double ts_) :
-        Event_<NodeType_>(ts_)
+    struct EventLoopSearch: public EventBase {
+      using Scalar   = typename LoopMatch::Scalar;
+      EventLoopSearch(double ts_) :
+        EventBase(ts_)
       {}
       
       void print(std::ostream& os) const override {
-        os << " | lp_sp: " << matches.size();
+        os << "[LOOP_SRC] | lp_sp: " << matches.size();
       }
       std::vector<LoopMatch> matches;
     };
 
-    template <typename NodeType_>
-    struct EventRelocalize_: public Event_<NodeType_> {
-      using NodeType = NodeType_;
+    struct EventRelocalize: public EventBase {
       std::vector<int> local_map_refs;
-      int              matched_ref = -1;
-      EventRelocalize_(double ts_):
-        Event_<NodeType_>(ts_)
+      EventRelocalize(double ts_):
+        EventBase(ts_)
       {}
       void print(std::ostream& os) const override {
-        os << "\r[RELOC] matched kf " << matched_ref
-           << " | spatial candidates: " << local_map_refs.size() <<"\n";
+        os << "[RELOC] num_cand:" << local_map_refs.size();
       }
     };
 
-    template <typename NodeType_>
-    struct EventLoadTree_: public Event_<NodeType_> {
-      using NodeType     = NodeType_;
+    struct EventReset: public EventBase {
+      EventReset(double ts_):
+        EventBase(ts_)
+      {}
+      void print(std::ostream& os) const override {
+        os << "[RESET] ts:" << ts;
+      }
+    };
+
+    struct EventLoadTree: public EventBase{
       double       t_read = 0;
       double       t_vox  = 0;
       double       t_tree = 0;
-      EventLoadTree_(double t_read_, double t_vox_, double t_tree_, double ts_=0):
-        Event_<NodeType_>(ts_),
+      EventLoadTree(double t_read_, double t_vox_, double t_tree_, double ts_=0):
+        EventBase(ts_),
         t_read(t_read_),
         t_vox(t_vox_),
         t_tree(t_tree_){
@@ -311,10 +324,10 @@ namespace kd_slam {
 
       void print(std::ostream& os) const override {
         using namespace std;
-        os << "[LOAD] ts:" << fixed << setprecision(3) << this->ts
+        os << "[LOAD] | ts:" << fixed << setprecision(3) << this->ts
            << " tl:" << setprecision(1) << t_read
            << " tv:" << t_vox
-           << " tt:" << t_tree << "\n";
+           << " tt:" << t_tree;
       }
     };
 

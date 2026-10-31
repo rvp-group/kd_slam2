@@ -42,6 +42,7 @@ namespace kd_slam {
     template <typename MatcherBase_>
     void MatcherCPU_<MatcherBase_>::match(std::vector<Match>& matches,
                                           const QDescriptors& queries) const {
+      Scalar max_d2=params.max_distance*params.max_distance;
       this->syncParams();
       if (! _descriptor_db) {
         throw std::runtime_error ("MatcherCPU_| no desc db");
@@ -66,10 +67,10 @@ namespace kd_slam {
             break;
           }
           if (best_match.q_canon<0 || d < best_match.dist_match) {
-            best_match = {query.ref, item.ref, i, Scalar(sqrt(d)), query.axes_canonization};
+            best_match = {query.ref, item.ref, i, Scalar(d), query.axes_canonization};
           }
         }
-        if (best_match.q_canon>=0 && best_match.dist_match<params.max_distance)
+        if (best_match.q_canon>=0 && best_match.dist_match<max_d2)
           matches.push_back(best_match);
       }
     }
@@ -78,6 +79,7 @@ namespace kd_slam {
     void MatcherCPU_<MatcherBase_>::match(std::vector<Match>& matches,
                                           const std::vector<int>& candidates,
                                           const QDescriptors& queries) const {
+      Scalar max_d2=params.max_distance*params.max_distance;
       this->syncParams();
       if (! _descriptor_db) {
         throw std::runtime_error ("MatcherCPU_| no desc db");
@@ -104,10 +106,10 @@ namespace kd_slam {
             break;
           }
           if (best_match.q_canon<0 || d < best_match.dist_match) {
-            best_match = {query.ref, item.ref, (size_t) c_idx, Scalar(sqrt(d)), query.axes_canonization};
+            best_match = {query.ref, item.ref, (size_t) c_idx, Scalar(d), query.axes_canonization};
           }
         }
-        if (best_match.q_canon>=0 && best_match.dist_match<params.max_distance)
+        if (best_match.q_canon>=0 && best_match.dist_match<max_d2)
           matches.push_back(best_match);
       }
     }

@@ -77,7 +77,6 @@ struct PointXYZT {
 
 struct PointCloudXYZTData {
   RosHeader header;
-  bool has_per_point_timestamps = false;
   std::vector<PointXYZT> points;
   void serialize(srrg2_core::ObjectData&, srrg2_core::IdContext& );
   void deserialize(srrg2_core::ObjectData&, srrg2_core::IdContext&);
@@ -90,8 +89,33 @@ struct PointXYT {
 
 struct PointCloudXYTData {
   RosHeader header;
-  bool has_per_point_timestamps = false;
   std::vector<PointXYT> points;
+  void serialize(srrg2_core::ObjectData&, srrg2_core::IdContext& );
+  void deserialize(srrg2_core::ObjectData&, srrg2_core::IdContext&);
+};
+
+// mirror of sensor_msgs/PointField
+struct PointField2Data {
+  enum Type: uint8_t {Int8=1, UInt8=2, Int16=3, UInt16=4,
+                      Int32=5, UInt32=6, Float32=7, Float64=8};  // as in ROS
+  std::string name;
+  uint32_t    offset   = 0;   // [bytes] in the point
+  uint8_t     datatype = 0;   // Type
+  uint32_t    count    = 1;   // elements
+};
+
+// mirror of sensor_msgs/PointCloud2, the data is not interpreted:
+// field f of point (r,c) is at data[r*row_step+c*point_step+f.offset]
+struct PointCloud2Data {
+  RosHeader header;
+  uint32_t  height       = 0;     // rows, 1 if unorganized
+  uint32_t  width        = 0;     // columns
+  std::vector<PointField2Data> fields;
+  bool      is_bigendian = false;
+  uint32_t  point_step   = 0;     // [bytes] per point
+  uint32_t  row_step     = 0;     // [bytes] per row
+  std::vector<uint8_t> data;      // row_step*height
+  bool      is_dense     = false;
   void serialize(srrg2_core::ObjectData&, srrg2_core::IdContext& );
   void deserialize(srrg2_core::ObjectData&, srrg2_core::IdContext&);
 };

@@ -2,6 +2,7 @@
 #include "kd_slam/bundler/bundler_proc_.h"
 #include "instances_2d.h"
 #include "instances_3d.h"
+#include "kd_net/kd_http_server.h"
 
 using namespace srrg2_core;
 using namespace kd_slam;
@@ -30,7 +31,8 @@ static int run(PropertyContainerManager& manager,
                ArgumentString& a_output_map,
                ArgumentFlag&   a_bundle,
                ArgumentFlag&   a_ct_bundle,
-               ArgumentInt&    a_rounds) {
+               ArgumentInt&    a_rounds,
+               bool a_web) {
   using namespace std;
   using ProcType   = typename AppTraits::ProcType;
   using NodeType   = typename AppTraits::NodeType;
@@ -50,7 +52,20 @@ static int run(PropertyContainerManager& manager,
     if (a_output_map.isSet() && !a_output_map.value().empty())
       saveMap(a_output_map.value(), *proc->map());
   };
+
+  runner.on_ply_save = [&]() {
+    if (a_output_map.isSet() && !a_output_map.value().empty())
+      proc->writePLY(a_output_map.value()+"ply");
+  };
+
   list<event::EventSinkPtr> sinks;
+  std::shared_ptr<KDHttpServer> web_server;
+  if (a_web) {
+    web_server.reset(new KDHttpServer);
+    web_server->runnable=proc.get();
+    sinks.push_back(web_server);
+  }
+
   if (a_gl)     sinks.push_back(make_shared<typename AppTraits::GLDrawableType>());
   if (a_logger) sinks.push_back(make_shared<typename AppTraits::LoggerType>());
   runner.setup(proc, shared_ptr<LoaderType>(), sinks);
@@ -60,6 +75,7 @@ static int run(PropertyContainerManager& manager,
     runner.viewer->on_ct_bundle      = [&]() { proc->bundleCT(); };
     runner.viewer->on_map_doctor     = [&]() { proc->cure(); };
     runner.viewer->on_map_save       = runner.on_map_save;
+    runner.viewer->on_ply_save       = runner.on_ply_save;
     runner.viewer->on_add_pose_noise = [&]() { proc->addPoseNoise(0.1f, 0.05f); };
     runner.viewer->on_add_vel_noise      = [&]() {
         proc->addVelNoise(2.0f, 1.f);
@@ -83,6 +99,9 @@ static int run(PropertyContainerManager& manager,
         proc->bundleCT();
   };
 
+  if (web_server)
+    web_server->run();
+
   runner.run(proc, nullptr, proc_loop);
   return 0;
 }
@@ -101,6 +120,7 @@ int main(int argc, char** argv) {
   ArgumentFlag   a_bundle    (&cmd, "b",  "bundle",     "run ICP bundle adjustment");
   ArgumentFlag   a_ct_bundle (&cmd, "cb", "ct-bundle",  "run CT-ICP bundle adjustment"); 
   ArgumentInt    a_rounds    (&cmd, "r", "rounds",  "run n iterations", 1); 
+  ArgumentFlag   a_web          (&cmd, "web",    "web-server",   "http for controlling the thing");
   cmd.parse();
 
   PropertyContainerManager manager;
@@ -109,7 +129,7 @@ int main(int argc, char** argv) {
 
   if (a_2d.isSet())
     return run<AppTraits2D>(manager,  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
-                            a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds);
+                            a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
   return run<AppTraits3D>(manager,  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
-                          a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds);
+                          a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
 }

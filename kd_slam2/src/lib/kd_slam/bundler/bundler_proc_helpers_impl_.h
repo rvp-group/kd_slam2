@@ -126,7 +126,7 @@ namespace kd_slam {
           erased_factors.push_back(micp_fac);
         }
         auto cticp_fac = std::dynamic_pointer_cast<MultiViewCTICPFactor>(fac_);
-        if (cticp_fac) {
+        if (cticp_fac){ 
           erased_factors.push_back(cticp_fac);
         }
       }
@@ -160,7 +160,7 @@ namespace kd_slam {
         traj_tree.searchFull(neighbors, fr->pose_in_world.translation(), _ba_params.ba_range);
         for (auto idx: neighbors) {
           const TrajectoryPoint& p = traj_points[idx];
-          if (p.ref >= ref) continue;
+          if (p.ref <= ref) continue;
           IndexPair ip{ref, p.ref};
           if (ba_factors.count(ip)) continue;
           ba_factors[ip] = false;

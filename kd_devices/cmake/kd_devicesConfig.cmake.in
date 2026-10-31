@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+set(kd_devices_INCLUDE_DIRS "${PACKAGE_PREFIX_DIR}/include/kd_devices")
+set(kd_devices_LIBRARIES kd_devices::kd_devices)
+include("${CMAKE_CURRENT_LIST_DIR}/kd_devicesTargets.cmake")

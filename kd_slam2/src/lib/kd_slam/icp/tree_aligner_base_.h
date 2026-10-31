@@ -154,12 +154,6 @@ namespace kd_slam {
         _pose_prior_info=info;
       }
       Stats stats;
-      inline Scalar coverage() const {
-        if (! _moving || !_fixed)
-          return -1;
-        int size_merged=(_moving->_num_leaves+_fixed->_num_leaves)-stats.num_inliers;
-        return (Scalar)stats.num_inliers/(Scalar)(size_merged);
-      }
       std::vector<Stats> stats_log;
       std::unordered_map<int, FixedEntryPtr> _fixed_forest;
       std::unique_ptr<std::ostream>& logStream() {return _log_stream;}
@@ -168,7 +162,6 @@ namespace kd_slam {
         if (_pose_prior_info==PoseHessianType::Zero()) {
           _pose_prior_H.setZero();
           _pose_prior_b.setZero();
-          _pose_prior_chi2=0;
           return;
         }
         IsometryType ZXi=(_pose_prior_X_ref*_pose_prior_Z).inverse();
@@ -176,7 +169,6 @@ namespace kd_slam {
         PoseHessianType J = NodeType::Traits::GeometryTraits::dPoseToPoseError(ZXi,getX());
         _pose_prior_H=J.transpose()*_pose_prior_info*J;
         _pose_prior_b=J.transpose()*_pose_prior_info*e;
-        _pose_prior_chi2=e.transpose()*_pose_prior_info*e;
       }
       bool _params_changed = true;
       mutable std::unique_ptr<std::ostream> _log_stream;
@@ -185,7 +177,6 @@ namespace kd_slam {
       PoseHessianType _pose_prior_info=PoseHessianType::Zero();
       PoseHessianType _pose_prior_H=PoseHessianType::Zero();
       PerturbationPoseType _pose_prior_b=PerturbationPoseType::Zero();
-      Scalar _pose_prior_chi2=0;
     };
   }
 }

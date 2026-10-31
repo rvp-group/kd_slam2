@@ -3,7 +3,7 @@ add_library(kd_io_rosbag SHARED rosbag2_message_reader.cpp rosbag2_message_write
 target_include_directories(kd_io_rosbag PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
   $<INSTALL_INTERFACE:include/kd_slam2_ros>)
-target_link_libraries(kd_io_rosbag kd_slam2::kd_io rosbag2_cpp::rosbag2_cpp rclcpp::rclcpp)
+target_link_libraries(kd_io_rosbag kd_slam2::kd_io rosbag2_cpp::rosbag2_cpp rosbag2_transport::rosbag2_transport rclcpp::rclcpp)
 ament_target_dependencies(kd_io_rosbag sensor_msgs nav_msgs tf2_msgs kd_slam2_msgs)
 
 # bag converters (formerly in kd_eval_tools)

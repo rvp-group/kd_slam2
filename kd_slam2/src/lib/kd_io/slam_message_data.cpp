@@ -159,7 +159,6 @@ void PointCloudXYZTData::serialize(ObjectData& odata, IdContext& context) {
   auto hdr=new ObjectData;
   header.serialize(*hdr, context);
   odata.setField("header", hdr);
-  odata.setBool("per_pt_ts",has_per_point_timestamps);
   PointXYZTVectorBlobReference blob_ref;
   auto blob=new PointXYZTVectorBlob(points);
   blob_ref.set(blob);
@@ -171,13 +170,81 @@ void PointCloudXYZTData::serialize(ObjectData& odata, IdContext& context) {
 void PointCloudXYZTData::deserialize(srrg2_core::ObjectData& odata, IdContext& context) {
   auto& hdr=odata.getField("header")->getObject();
   header.deserialize(hdr, context);
-  has_per_point_timestamps = odata.getBool("per_pt_ts");
   ObjectData& blob_data=odata.getField("points")->getObject();
   PointXYZTVectorBlobReference blob_ref;
   blob_ref.deserialize(blob_data, context);
   PointXYZTVectorBlob* points_blob=blob_ref.get();
   if (points_blob)
     points=*points_blob;
+}
+
+/*PointCloud2*/
+
+namespace kd_io {
+  template struct StdVectorBlob_<uint8_t>;
+}
+
+using ByteVectorBlob=kd_io::StdVectorBlob_<uint8_t>;
+
+namespace srrg2_core{
+  template struct BLOBReference<kd_io::StdVectorBlob_<uint8_t>>;
+}
+
+using ByteVectorBlobReference=kd_io::StdVectorBlobReference_<uint8_t>;
+
+
+void PointCloud2Data::serialize(ObjectData& odata, IdContext& context) {
+  auto hdr=new ObjectData;
+  header.serialize(*hdr, context);
+  odata.setField("header", hdr);
+  odata.setInt("height", height);
+  odata.setInt("width", width);
+  auto fdata=new ArrayData;
+  for (size_t i=0; i<fields.size(); ++i) {
+    auto of=new ObjectData;
+    of->setString("name", fields[i].name);
+    of->setInt("offset", fields[i].offset);
+    of->setInt("datatype", fields[i].datatype);
+    of->setInt("count", fields[i].count);
+    fdata->add(of);
+  }
+  odata.setField("fields", fdata);
+  odata.setBool("is_bigendian", is_bigendian);
+  odata.setInt("point_step", point_step);
+  odata.setInt("row_step", row_step);
+  odata.setBool("is_dense", is_dense);
+  ByteVectorBlobReference blob_ref;
+  auto blob=new ByteVectorBlob(data);
+  blob_ref.set(blob);
+  auto blob_data=new ObjectData;
+  blob_ref.serialize(*blob_data, context);
+  odata.setField("data", blob_data);
+}
+
+void PointCloud2Data::deserialize(ObjectData& odata, IdContext& context) {
+  auto& hdr=odata.getField("header")->getObject();
+  header.deserialize(hdr, context);
+  height=odata.getInt("height");
+  width=odata.getInt("width");
+  ArrayData& fdata=odata.getField("fields")->getArray();
+  fields.resize(fdata.size());
+  for (size_t i=0; i<fdata.size(); ++i) {
+    ObjectData& of=fdata[i].getObject();
+    fields[i].name=of.getString("name");
+    fields[i].offset=of.getInt("offset");
+    fields[i].datatype=of.getInt("datatype");
+    fields[i].count=of.getInt("count");
+  }
+  is_bigendian=odata.getBool("is_bigendian");
+  point_step=odata.getInt("point_step");
+  row_step=odata.getInt("row_step");
+  is_dense=odata.getBool("is_dense");
+  ObjectData& blob_data=odata.getField("data")->getObject();
+  ByteVectorBlobReference blob_ref;
+  blob_ref.deserialize(blob_data, context);
+  ByteVectorBlob* data_blob=blob_ref.get();
+  if (data_blob)
+    data=*data_blob;
 }
 
 /*descriptor*/
@@ -318,5 +385,6 @@ void __attribute__((constructor)) registerBLOBS() {
     BOSS_REGISTER_BLOB(TreeBlob2f);
     BOSS_REGISTER_BLOB(PointXYZTVectorBlob);
     BOSS_REGISTER_BLOB(PointXYTVectorBlob);
+    BOSS_REGISTER_BLOB(ByteVectorBlob);
 }
 

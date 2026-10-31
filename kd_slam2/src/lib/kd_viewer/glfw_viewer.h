@@ -1,7 +1,7 @@
 #pragma once
 #include <Eigen/Core>
 #include <Eigen/Geometry>
-#include "glad/glad.h"
+#define GLFW_INCLUDE_GLEXT
 #include <GLFW/glfw3.h>
 #include <functional>
 #include <list>
@@ -59,17 +59,6 @@ namespace kd_slam {
     
   protected:
     virtual void _drawScene(){}
-    virtual const char* _getHUD() const {return 0;}
-    virtual const std::list<std::string>& _getLog() const  {return _empty;}
-    bool _draw_hud=true;
-    bool _draw_log=true;
-    int _log_lines=10;
-    float _log_width=0.5;
-    int _hud_lines=3;
-    float _hud_width=0.5;
-    void _drawHUD(const char* hud);
-    void _drawLog(const std::list<std::string>& log);
-    static std::list<std::string> _empty;
   };
 
 }

@@ -1,7 +1,9 @@
 #include "rosbag2_message_reader.h"
+#include <rosbag2_transport/reader_writer_factory.hpp>
 #include <rosbag2_storage/storage_filter.hpp>
 #include <rclcpp/serialization.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 #include <nav_msgs/msg/odometry.hpp>
@@ -9,6 +11,7 @@
 #include <kd_slam2_msgs/msg/kd_tree2f.hpp>
 #include <kd_slam2_msgs/msg/kd_tree3f.hpp>
 #include <kd_slam2_msgs/msg/kd_descriptor.hpp>
+#include <cmath>
 #include <cstring>
 
 static rclcpp::SerializedMessage fromRaw(const rcutils_uint8_array_t& data) {
@@ -26,8 +29,8 @@ static double readTs(const uint8_t* p, int off, uint8_t dtype, double msg_t) {
   using PF = sensor_msgs::msg::PointField;
   if (dtype == PF::UINT32) { uint32_t v; memcpy(&v, p+off, 4); return msg_t + v * 1e-9; }
   if (dtype == PF::INT32)  { int32_t  v; memcpy(&v, p+off, 4); return msg_t + v * 1e-9; }
-  if (dtype == PF::FLOAT64){ double   v; memcpy(&v, p+off, 8); return v > 1e8 ? v : msg_t + v; }
-  if (dtype == PF::FLOAT32){ float   v; memcpy(&v, p+off, 4); return v > 1e8 ? v : msg_t + v; }
+  if (dtype == PF::FLOAT64){ double   v; memcpy(&v, p+off, 8); return msg_t + v; }
+  if (dtype == PF::FLOAT32){ float   v; memcpy(&v, p+off, 4); return msg_t + v; }
   throw std::runtime_error("can't cast the timestamp");
 }
 
@@ -41,7 +44,6 @@ pc2ToCloud(sensor_msgs::msg::PointCloud2& ros) {
       { off_t = static_cast<int>(f.offset); type_t = f.datatype; }
   auto msg = std::make_shared<Message_<CloudMsgType>>();
   msg->header = fromRosHeader(ros.header);
-  msg->has_per_point_timestamps = (off_t >= 0);
   const double msg_t = msg->header.stamp_ns * 1e-9;
   const size_t n = static_cast<size_t>(ros.width) * ros.height;
   msg->points.reserve(n);
@@ -54,7 +56,7 @@ pc2ToCloud(sensor_msgs::msg::PointCloud2& ros) {
       if (!coords.allFinite()) continue;
       PointXYZT pt;
       pt.coords = coords;
-      pt.t = off_t >= 0 ? readTs(raw, off_t, type_t, msg_t) : 0.0;
+      pt.t = off_t >= 0 ? readTs(raw, off_t, type_t, msg_t) : msg_t;
       msg->points.push_back(pt);
     }
   } else {
@@ -63,7 +65,7 @@ pc2ToCloud(sensor_msgs::msg::PointCloud2& ros) {
       if (!coords.allFinite()) continue;
       PointXYT pt;
       pt.coords = coords;
-      pt.t = off_t >= 0 ? readTs(raw, off_t, type_t, msg_t) : 0.0;
+      pt.t = off_t >= 0 ? readTs(raw, off_t, type_t, msg_t) : msg_t;
       msg->points.push_back(pt);
     }
   }
@@ -79,6 +81,56 @@ pc2ToAny(const rcutils_uint8_array_t& data) {
   bool has_z = false;
   for (const auto& f : ros.fields) if (f.name == "z") { has_z = true; break; }
   return has_z ? pc2ToCloud<PointCloudXYZTData>(ros) : pc2ToCloud<PointCloudXYTData>(ros);
+}
+
+// the cloud as it is, the bytes are moved not interpreted
+static std::shared_ptr<MessageBase>
+pc2ToRaw(const rcutils_uint8_array_t& data) {
+  auto ser = fromRaw(data);
+  sensor_msgs::msg::PointCloud2 ros;
+  rclcpp::Serialization<sensor_msgs::msg::PointCloud2>{}.deserialize_message(&ser, &ros);
+  auto msg = std::make_shared<Message_<PointCloud2Data>>();
+  msg->header = fromRosHeader(ros.header);
+  msg->height = ros.height;
+  msg->width  = ros.width;
+  msg->fields.resize(ros.fields.size());
+  for (size_t i = 0; i < ros.fields.size(); ++i) {
+    msg->fields[i].name     = ros.fields[i].name;
+    msg->fields[i].offset   = ros.fields[i].offset;
+    msg->fields[i].datatype = ros.fields[i].datatype;
+    msg->fields[i].count    = ros.fields[i].count;
+  }
+  msg->is_bigendian = ros.is_bigendian;
+  msg->point_step   = ros.point_step;
+  msg->row_step     = ros.row_step;
+  msg->data         = std::move(ros.data);
+  msg->is_dense     = ros.is_dense;
+  return msg;
+}
+
+// the scan unprojected in the sensor plane, each point stamped with its
+// time_increment so it can be deskewed. Ranges out of [range_min, range_max] dropped
+static std::shared_ptr<MessageBase>
+laserScanToMsg(const rcutils_uint8_array_t& data) {
+  auto ser = fromRaw(data);
+  sensor_msgs::msg::LaserScan ros;
+  rclcpp::Serialization<sensor_msgs::msg::LaserScan>{}.deserialize_message(&ser, &ros);
+  auto msg = std::make_shared<Message_<PointCloudXYTData>>();
+  msg->header = fromRosHeader(ros.header);
+  const double msg_t = msg->header.stamp_ns * 1e-9;
+  msg->points.reserve(ros.ranges.size());
+  for (size_t i = 0; i < ros.ranges.size(); ++i) {
+    const float r = ros.ranges[i];
+    if (!std::isfinite(r) || r < ros.range_min || r > ros.range_max)
+      continue;
+    const float a = ros.angle_min + i * ros.angle_increment;
+    PointXYT pt;
+    pt.coords = Eigen::Vector2f(r * std::cos(a), r * std::sin(a));
+    pt.t = msg_t + i * double(ros.time_increment);
+    msg->points.push_back(pt);
+  }
+  msg->points.shrink_to_fit();
+  return msg;
 }
 
 static std::shared_ptr<MessageBase>
@@ -216,6 +268,7 @@ const std::unordered_map<std::string, Rosbag2MessageReader::DeserFn>&
 Rosbag2MessageReader::typeHandlers() {
   static const std::unordered_map<std::string, DeserFn> m = {
     {"sensor_msgs/msg/PointCloud2",       pc2ToAny},
+    {"sensor_msgs/msg/LaserScan",         laserScanToMsg},
     {"sensor_msgs/msg/Imu",              imuToMsg},
     {"nav_msgs/msg/Odometry",            odometryToMsg},
     {"tf2_msgs/msg/TFMessage",           tfMessageToMsg},
@@ -234,13 +287,16 @@ void Rosbag2MessageReader::open() {
   const auto& path   = param_bag_path.value();
   const auto& topics = param_topics.value();
 
-  _reader.open(path);
+  rosbag2_storage::StorageOptions storage_options;
+  storage_options.uri = path;
+  _reader = rosbag2_transport::ReaderWriterFactory::make_reader(storage_options);
+  _reader->open(storage_options);
 
   const auto& type_map = typeHandlers();
 
   // Build topic -> handler from bag metadata + type registry
   std::vector<std::string> filter_topics;
-  for (const auto& meta : _reader.get_metadata().topics_with_message_count) {
+  for (const auto& meta : _reader->get_metadata().topics_with_message_count) {
     const std::string& topic_name = meta.topic_metadata.name;
     const std::string& type_name  = meta.topic_metadata.type;
 
@@ -259,13 +315,15 @@ void Rosbag2MessageReader::open() {
       continue;
     }
     _handlers[topic_name] = it->second;
+    if (param_raw_clouds.value() && type_name == "sensor_msgs/msg/PointCloud2")
+      _handlers[topic_name] = pc2ToRaw;
     filter_topics.push_back(topic_name);
   }
 
   if (!filter_topics.empty()) {
     rosbag2_storage::StorageFilter filter;
     filter.topics = filter_topics;
-    _reader.set_filter(filter);
+    _reader->set_filter(filter);
   }
   _good = true;
 }
@@ -276,9 +334,9 @@ Rosbag2MessageReader::readOne(const std::string& topic,
                                uint64_t stamp_ns) {
   auto it = _handlers.find(topic);
   if (it == _handlers.end()) return nullptr;
-  _reader.seek(stamp_ns);
-  while (_reader.has_next()) {
-    auto bag_msg = _reader.read_next();
+  _reader->seek(stamp_ns);
+  while (_reader->has_next()) {
+    auto bag_msg = _reader->read_next();
     if (bag_msg->topic_name != topic) continue;
     auto dt = static_cast<int64_t>(bag_msg->recv_timestamp) - static_cast<int64_t>(stamp_ns);
     if (std::abs(dt) < 1000) {
@@ -294,8 +352,8 @@ Rosbag2MessageReader::readOne(const std::string& topic,
 }
 
 std::shared_ptr<MessageBase> Rosbag2MessageReader::readOne() {
-  while (_reader.has_next()) {
-    auto bag_msg = _reader.read_next();
+  while (_reader->has_next()) {
+    auto bag_msg = _reader->read_next();
     auto it = _handlers.find(bag_msg->topic_name);
     if (it == _handlers.end()) continue;
     auto m = it->second(*bag_msg->serialized_data);

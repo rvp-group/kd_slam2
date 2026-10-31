@@ -25,6 +25,12 @@ namespace kd_slam{
         estimate.setZero();
       }
 
+      void dropWindow(double ts){
+        m_sum.setZero();
+        sum_cnt=0;
+        prev_update_ts=ts;
+      }
+      
       inline void predict(double ts, const Eigen::Vector3f& gyro) {
         m_sum+=gyro;
         sigma_bias+=sigma_process;

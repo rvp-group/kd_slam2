@@ -1,6 +1,7 @@
 #pragma once
 #include "kd_io/message_reader.h"
 #include <rosbag2_cpp/reader.hpp>
+#include <memory>
 #include <rcutils/types/uint8_array.h>
 #include <functional>
 #include <string>
@@ -14,6 +15,8 @@
 // ---------------------------------------------------------------------------
 class Rosbag2MessageReader : public MessageReader {
 public:
+  PARAM(srrg2_core::PropertyBool, raw_clouds, "clouds as PointCloud2Data, not interpreted", false, nullptr);
+
   void open() override;
   std::shared_ptr<MessageBase> readOne() override;
   std::shared_ptr<MessageBase> readOne(const std::string& topic,
@@ -25,7 +28,8 @@ public:
 private:
   using DeserFn = std::function<std::shared_ptr<MessageBase>(const rcutils_uint8_array_t&)>;
 
-  rosbag2_cpp::Reader _reader;
+  // made by rosbag2_transport: decompresses compressed bags, plain otherwise
+  std::unique_ptr<rosbag2_cpp::Reader> _reader;
   std::unordered_map<std::string, DeserFn> _handlers;
   bool _good = false;
 

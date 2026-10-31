@@ -259,7 +259,6 @@ namespace kd_slam {
 
       // Single-pass dual: populates H, b (standard) + dual B-vel outputs.
       virtual void _buildQuadraticFormDual(bool disable_outliers=false) = 0;
-      FixedEntry _acc_fixed;
       State _saved_start_moving_state;
       State _saved_start_fixed_state;
 

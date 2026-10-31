@@ -37,9 +37,36 @@ namespace kd_slam {
       if (_inv_space_resolution>0) {
         point_entries.resize(src.size());
       }
-      double start_ts=0;
+      double start_ts=std::numeric_limits<double>::max();
+      double end_ts=-1;
+      double duration=0;
+      ++num_clouds;
+      if (num_clouds<2) {
+        _scan_duration=0;
+        return dest;
+      }
       if constexpr (PointTraits_::HasTimestamp) {
-        start_ts=PointTraits_::stamp(src[0]);
+        for (const auto& p:src) {
+          double ts = PointTraits_::stamp(p);
+          start_ts=std::min(ts, start_ts); 
+          end_ts=std::max(ts, end_ts);
+        }
+        duration=end_ts-start_ts;
+        if (num_clouds<param_duration_cycles.value()) {
+          cerr << "estimating avg scan duration "
+               << num_clouds << "/" << param_duration_cycles.value() << endl;
+          _scan_duration+=duration;
+          return dest;
+        }  
+        if (num_clouds==param_duration_cycles.value()) {
+          _scan_duration=_scan_duration/(num_clouds-2);
+          cerr << "avg scan duration: " << _scan_duration << endl;
+        }  
+        bool drop_scan= duration < param_slive_filter.value()*_scan_duration;
+        if (drop_scan) {
+          cerr << "slive detected" << duration << " " << _scan_duration << endl;
+          return dest;
+        }
       }
       Scalar d2_min=pow(params.range_min,2);
       Scalar d2_max=pow(params.range_max,2);

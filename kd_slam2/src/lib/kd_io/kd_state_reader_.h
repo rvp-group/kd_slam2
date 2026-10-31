@@ -94,7 +94,7 @@ namespace kd_slam {
     using EvOdom  = EventOdometry_<NodeType_>;
     using EvFact  = EventFactorAdded_<NodeType_>;
     using EvVel   = EventVelocity_<NodeType_>;
-    using EvProc  = EventFrameProcessed_<NodeType_>;
+    using EvProc  = EventFrameProcessed;
     using TreeLoaderType      = TreeLoader_<NodeType>;
 
     virtual void replay();

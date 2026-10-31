@@ -1,21 +1,26 @@
 #include "kd_viewer.h"
 #include <iostream>
-#include "imgui/imgui.h"
-#include "imgui/examples/imgui_impl_glfw.h"
-#include "imgui/examples/imgui_impl_opengl3.h"
 #include <thread>
 
 namespace kd_slam {
   using namespace std;
   void KDViewer::_drawScene() {
-    int w, h;
+    _drawable->update();
+   int w, h;
     glfwGetFramebufferSize(window, &w, &h);
     if (h == 0) h = 1;
     Eigen::Matrix4f projection = computeGLPerspectiveMatrix(
       fov, float(w), float(h), 1.f, 10000.f);
-    Eigen::Isometry3f effective_pose = _follow_cam
-      ? _drawable->cameraPose() * camera_pose
-      : camera_pose;
+
+    // computes camera pose attached to the drawable
+    Eigen::Isometry3f drawable_camera_pose=_drawable->cameraPose();
+    if (! _follow_cam_rotation)
+      drawable_camera_pose.linear().setIdentity();
+    if (! _follow_cam_translation)
+      drawable_camera_pose.translation().setZero();
+
+    Eigen::Isometry3f effective_pose = drawable_camera_pose * camera_pose;
+    
     Eigen::Matrix4f model_pose =
       (gl_camera_transform * effective_pose.inverse()).matrix();
     Eigen::Matrix4f object_pose = Eigen::Matrix4f::Identity();
@@ -34,6 +39,14 @@ namespace kd_slam {
     if (! _drawable)
       return false;
     switch(key) {
+    case GLFW_KEY_KP_ADD:
+      _drawable->base_point_size++;
+      _drawable->base_point_size=std::min(10.f, _drawable->base_point_size);
+      return true;
+    case GLFW_KEY_KP_SUBTRACT:
+      _drawable->base_point_size--;
+      _drawable->base_point_size=std::max(1.f, _drawable->base_point_size);
+      return true;
     case GLFW_KEY_SPACE:
       _runnable.run(! _runnable.running());
       return true;
@@ -70,13 +83,24 @@ namespace kd_slam {
       if (on_map_save)
         on_map_save();
       return true;
+    case GLFW_KEY_K:
+      if (on_ply_save)
+        on_ply_save();
+      return true;
+    case GLFW_KEY_R:
+      if (on_reset)
+        on_reset();
+      return true;
     case GLFW_KEY_D: {
       int d = _drawable->cloud_decimation;
       _drawable->cloud_decimation = (d >= 8) ? 1 : d * 2;
       return true;
     }
     case GLFW_KEY_F:
-      _follow_cam = !_follow_cam;
+      if (!(mods&GLFW_MOD_SHIFT)) 
+        _follow_cam_translation=!_follow_cam_translation;
+       else 
+        _follow_cam_rotation=!_follow_cam_rotation;
       return true;
     case GLFW_KEY_N:
       _drawable->show_normals = !_drawable->show_normals;
@@ -85,19 +109,6 @@ namespace kd_slam {
       return GLFWViewer::handleKey(key, cloudcode, action, mods);
     }
     return false;
-  }
-
-  const char* KDViewer::_getHUD() const {
-    if (_drawable) {
-      return _drawable->getHUDtext();
-    }
-    return nullptr;
-  }
-  
-  const std::list<std::string>& KDViewer::_getLog() const {
-    if (! _drawable)
-      return _empty;
-    return _drawable->log;
   }
 
 } // namespace kd_slam

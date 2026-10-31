@@ -15,6 +15,7 @@ namespace kd_slam {
       int    num_cut       = 0;
       int    num_err_normal= 0;
       int    num_err_fn    = 0;
+      int    num_fixed_leaves = 0; // set after the build, ignored by operator+=
       Scalar chi2             = 0;
       Scalar chi2_kernelized  = 0;
       Scalar pert_pose_norm        = 0;
@@ -35,6 +36,14 @@ namespace kd_slam {
       Scalar inlierRatio() const {
         int num_leaves=numLeaves();
         return num_leaves?(Scalar)num_inliers/(Scalar)num_leaves:0;
+      }
+
+      __CUDA_EXPORT_INLINE__
+      Scalar coverage() const {
+        if (! num_fixed_leaves)
+          return -1;
+        int size_merged=(numLeaves()+num_fixed_leaves)-num_inliers;
+        return (Scalar)num_inliers/(Scalar)(size_merged);
       }
       __CUDA_EXPORT_INLINE__
       Scalar score() const {

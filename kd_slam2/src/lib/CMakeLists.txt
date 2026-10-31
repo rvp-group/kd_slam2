@@ -1,6 +1,7 @@
 add_subdirectory(kd_io)
 add_subdirectory(kd_slam)
 add_subdirectory(kd_viewer)
+add_subdirectory(kd_net)
 
 add_library(kd_slam_2d_library SHARED
   instances_2d.cpp

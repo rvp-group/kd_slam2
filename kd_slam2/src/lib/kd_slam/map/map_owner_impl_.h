@@ -76,7 +76,7 @@ namespace kd_slam {
         pushEvent(std::make_shared<EventKeyframeAdded>(
                                                        frame->ts,
                                                        ref,
-                                                       -1,
+                                                       frame->frame_count,
                                                        frame->pose_in_world,
                                                        empty));
       }
@@ -113,6 +113,55 @@ namespace kd_slam {
           frame->velocity.setZero();
         }
         frame->tree->applyVelocitiesInPlace(frame->velocity, false);
+      }
+    }
+
+    template <typename Node_>
+    void MapOwner_<Node_>::writePLY(const std::string& filename) {
+      ofstream os(filename);
+      size_t npts=0;
+      for (auto [ref, frame_]: _map->frames() ){
+        auto frame=std::dynamic_pointer_cast<Frame>(frame_);
+        if (! frame || !frame->tree){
+          continue;
+        }
+        npts+=frame->tree->_num_leaves;
+      }
+      os << "ply" << endl;
+      os << "format binary_little_endian 1.0" << endl;
+      os << "element vertex " << npts << endl;
+      os << "property float x" << endl;
+      os << "property float y" << endl;
+      os << "property float z" << endl;
+      os << "property float nx" << endl;
+      os << "property float ny" << endl;
+      os << "property float nz" << endl;
+      os << "end_header" << endl;
+      for (auto [ref, frame_]: _map->frames() ){
+        auto frame=std::dynamic_pointer_cast<Frame>(frame_);
+        if (! frame || !frame->tree)
+          continue;
+        TreeCPU_<Tree_<Node_>> t(*frame->tree);
+        auto vpoints=t.extractVPoints(frame->velocity);
+        auto iso = frame->pose_in_world;
+        float zero=0;
+        for (const auto& vp: vpoints) {
+          typename Node_::VectorType p=iso*vp.point;
+          typename Node_::VectorType n=iso.linear()*vp.normal;
+          os.write ((const char*)&p.x(), sizeof(Scalar));
+          os.write ((const char*)&p.y(), sizeof(Scalar));
+          if constexpr (Node_::Dim==3)
+            os.write ((const char*)&p.z(), sizeof(Scalar));
+          else 
+            os.write ((const char*)&zero, sizeof(Scalar));
+          os.write ((const char*)&n.x(), sizeof(Scalar));
+          os.write ((const char*)&n.y(), sizeof(Scalar));
+          if constexpr (Node_::Dim==3)
+            os.write ((const char*)&n.z(), sizeof(Scalar));
+          else 
+            os.write ((const char*)&zero, sizeof(Scalar));
+        }
+       
       }
     }
 

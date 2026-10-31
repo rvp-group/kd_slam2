@@ -27,6 +27,7 @@ namespace kd_slam {
         } 
       }
       pushFrameEvents();
+      pushEvent(std::make_shared<EventFrameProcessed>(Ready, 0.0, 0.0, 0.0, 0.0));
    }
 
     template <typename T_>
@@ -44,7 +45,8 @@ namespace kd_slam {
           f->tree->applyVelocitiesInPlace(n);
         }
       }
-      pushFrameEvents();
+      pushFrameEvents(); 
+      pushEvent(std::make_shared<EventFrameProcessed>(Ready, 0.0, 0.0, 0.0, 0.0));
     }
 
     template <typename T_>

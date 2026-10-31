@@ -8,10 +8,14 @@ set(SLAM_LIBS
 list(APPEND SLAM_LIBS -Wl,--as-needed)
 
 add_executable(kd_slam kd_slam.cpp)
-target_link_libraries(kd_slam ${SLAM_LIBS} )
+target_link_libraries(kd_slam ${SLAM_LIBS}
+  kd_http
+)
 
 add_executable(kd_bundler kd_bundler.cpp)
-target_link_libraries(kd_bundler ${SLAM_LIBS} )
+target_link_libraries(kd_bundler ${SLAM_LIBS}
+  kd_http
+)
 
 add_executable(kd_converter kd_converter.cpp)
 target_link_libraries(kd_converter ${SLAM_LIBS} )

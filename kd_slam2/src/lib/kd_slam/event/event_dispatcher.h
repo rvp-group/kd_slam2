@@ -32,7 +32,7 @@ namespace kd_slam {
 
       void pushEvent(EventBasePtr e) override;
       void setDone() override {}
-
+      std::function<void(EventBasePtr)> on_unknown_event=nullptr;
       HandlerMap handlers;
     };
   }

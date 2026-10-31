@@ -2,6 +2,7 @@
 #include "srrg_boss/serializable.h"
 
 using namespace srrg2_core;
+
 std::shared_ptr<MessageReader> makeMessageReader(const std::string& type,
                                                  const std::string& bag_path,
                                                  const std::vector<std::string>& topics) {

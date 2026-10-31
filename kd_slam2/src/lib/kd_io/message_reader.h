@@ -2,6 +2,7 @@
 #include "slam_messages.h"
 #include "srrg_config/configurable.h"
 #include "srrg_property/property_vector.h"
+#include "kd_slam/event/event_queue.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,5 +22,9 @@ struct MessageReader : public srrg2_core::Configurable {
   virtual std::shared_ptr<MessageBase> readOne(const std::string& topic,
                                                uint64_t offset,
                                                uint64_t stamp_ns) = 0;
-  virtual ~MessageReader() = default;
+  // this is to catch the read events and dispatch stats if needed
+  virtual void setEventQueue(std::shared_ptr<kd_slam::event::EventQueue> eq);
+  
+  virtual void close();
+  virtual ~MessageReader();
 };

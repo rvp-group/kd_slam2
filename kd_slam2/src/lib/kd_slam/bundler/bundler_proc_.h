@@ -34,7 +34,6 @@ namespace kd_slam {
       using typename OptimizerType::SolverFactorBridgePtr;
       using typename OptimizerType::PGOFactor;
       using typename OptimizerType::PGOFactorPtr;
-      using typename OptimizerType::EventFrameProcessed;
       
       using EventFactorAdded = EventFactorAdded_<NodeType>;
 
@@ -66,6 +65,8 @@ namespace kd_slam {
             "min fraction of inliers for cure",           0.3f,  &_param_changed);
       PARAM(srrg2_core::PropertyFloat, cure_min_score,
             "min score for cure to consider a match",     3.f,  &_param_changed);
+      PARAM(srrg2_core::PropertyBool, use_gravity,
+            "keep the gravity factors active during bundle adjustment", true, &_param_changed);
 
       std::unordered_map<IndexPair, bool, IndexPairHash>
       seekBundleFactors();

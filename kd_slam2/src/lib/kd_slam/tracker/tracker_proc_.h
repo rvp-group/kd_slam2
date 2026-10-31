@@ -40,7 +40,6 @@ namespace kd_slam {
       using VectorType          = typename NodeType::VectorType;
 
       using EventFrameAdded     = typename Base_::EventFrameAdded;
-      using EventFrameProcessed = typename Base_::EventFrameProcessed;
       using EventOdometry       = typename Base_::EventOdometry;
       using EventVelocity       = typename Base_::EventVelocity;
       using MotionModelType     = ZeroVelMotionModel_<TrackerProc_<Base_>>;

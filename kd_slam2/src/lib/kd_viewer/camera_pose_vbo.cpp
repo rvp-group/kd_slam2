@@ -1,5 +1,7 @@
 #include "camera_pose_vbo.h"
 #include <unistd.h>
+#include "camera_pose_vbo_frag.h"
+#include "camera_pose_vbo_vert.h"
 
 #include <iostream>
 namespace kd_slam {
@@ -7,8 +9,8 @@ namespace kd_slam {
 
   ShaderProgramPtr CameraPoseVBO::getShaderProgram() {
     if (!_my_program) {
-      ShaderPtr vertex_shader(new Shader("camera_pose_vbo.vert", GL_VERTEX_SHADER));
-      ShaderPtr fragment_shader(new Shader("camera_pose_vbo.frag", GL_FRAGMENT_SHADER));
+      ShaderPtr vertex_shader(new Shader(camera_pose_vbo_vert, camera_pose_vbo_vert_len, GL_VERTEX_SHADER));
+      ShaderPtr fragment_shader(new Shader(camera_pose_vbo_frag, camera_pose_vbo_frag_len, GL_FRAGMENT_SHADER));
       _my_program.reset(new ShaderProgram(vertex_shader, fragment_shader));
     }
     return _my_program;

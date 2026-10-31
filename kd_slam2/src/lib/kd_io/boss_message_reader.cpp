@@ -3,6 +3,16 @@
 
 using namespace srrg2_core;
 
+
+void MessageReader::close() {}
+
+MessageReader::~MessageReader() {
+  close();
+}
+
+void MessageReader::setEventQueue(std::shared_ptr<kd_slam::event::EventQueue> eq){}
+
+
 void BossMessageReader::open() {
   if (deserializer)
     deserializer.reset();

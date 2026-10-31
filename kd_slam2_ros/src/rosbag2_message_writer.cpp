@@ -1,3 +1,4 @@
+#include <cmath>
 #include "rosbag2_message_writer.h"
 #include <rosbag2_storage/storage_options.hpp>
 #include <rosbag2_storage/topic_metadata.hpp>
@@ -68,22 +69,30 @@ static sensor_msgs::msg::PointField makeField(const char* name, uint32_t offset,
   return f;
 }
 
+// internal: absolute t [s]; bag: uint32 [ns] relative to header (Ouster driver convention)
+static uint32_t relativeNs(double t, double msg_t) {
+  double dt = (t - msg_t) * 1e9;
+  if (dt <= 0.) return 0;
+  if (dt >= 4294967295.) return 4294967295u;
+  return static_cast<uint32_t>(std::llround(dt));
+}
+
 static sensor_msgs::msg::PointCloud2 toRosMsg(const PointCloudXYZTData& m) {
   sensor_msgs::msg::PointCloud2 r;
   r.header     = makeHeader(m.header);
   r.height     = 1;
   r.width      = static_cast<uint32_t>(m.points.size());
-  bool stamped = m.has_per_point_timestamps;
-  r.point_step = stamped ? 20u : 12u;
+  r.point_step = 16u;
   r.fields     = { makeField("x", 0, sensor_msgs::msg::PointField::FLOAT32),
                    makeField("y", 4, sensor_msgs::msg::PointField::FLOAT32),
                    makeField("z", 8, sensor_msgs::msg::PointField::FLOAT32) };
-  if (stamped) r.fields.push_back(makeField("t", 12, sensor_msgs::msg::PointField::FLOAT64));
+  r.fields.push_back(makeField("t", 12, sensor_msgs::msg::PointField::UINT32));
   r.is_bigendian = false;
   r.row_step     = r.point_step * r.width;
   r.is_dense     = true;
   r.data.resize(r.row_step);
   uint8_t* p = r.data.data();
+  const double msg_t = m.header.stamp_ns * 1e-9;
   for (const auto& pt : m.points) {
     float
       x = pt.coords.x(),
@@ -92,7 +101,7 @@ static sensor_msgs::msg::PointCloud2 toRosMsg(const PointCloudXYZTData& m) {
     memcpy(p, &x, 4); p += 4;
     memcpy(p, &y, 4); p += 4;
     memcpy(p, &z, 4); p += 4;
-    if (stamped) { memcpy(p, &pt.t, 8); p += 8; }
+    uint32_t t = relativeNs(pt.t, msg_t); memcpy(p, &t, 4); p += 4;
   }
   return r;
 }
@@ -102,23 +111,23 @@ static sensor_msgs::msg::PointCloud2 toRosMsg(const PointCloudXYTData& m) {
   r.header     = makeHeader(m.header);
   r.height     = 1;
   r.width      = static_cast<uint32_t>(m.points.size());
-  bool stamped = m.has_per_point_timestamps;
-  r.point_step = stamped ? 16u : 8u;
+  r.point_step = 12u;
   r.fields     = { makeField("x", 0, sensor_msgs::msg::PointField::FLOAT32),
                    makeField("y", 4, sensor_msgs::msg::PointField::FLOAT32) };
-  if (stamped) r.fields.push_back(makeField("t", 8, sensor_msgs::msg::PointField::FLOAT64));
+  r.fields.push_back(makeField("t", 8, sensor_msgs::msg::PointField::UINT32));
   r.is_bigendian = false;
   r.row_step     = r.point_step * r.width;
   r.is_dense     = true;
   r.data.resize(r.row_step);
   uint8_t* p = r.data.data();
+  const double msg_t = m.header.stamp_ns * 1e-9;
   for (const auto& pt : m.points) {
     float
       x = pt.coords.x(),
       y = pt.coords.y();
     memcpy(p, &x, 4); p += 4;
     memcpy(p, &y, 4); p += 4;
-    if (stamped) { memcpy(p, &pt.t, 8); p += 8; }
+    uint32_t t = relativeNs(pt.t, msg_t); memcpy(p, &t, 4); p += 4;
   }
   return r;
 }

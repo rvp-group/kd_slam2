@@ -23,6 +23,7 @@ target_link_libraries(kd_slam_slam_2d
                       kd_io
                       kd_slam_event
                       kd_slam_utils
+                      kd_slam_motion_model
                       ${srrg2_core_LIBRARIES}
                       ${srrg2_solver_LIBRARIES})
 

@@ -24,6 +24,7 @@ namespace kd_slam {
     void ICP_<Traits_>::buildQuadraticForm(bool disable_outliers) {
       updateCache();
       _buildQuadraticForm(disable_outliers);
+      this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
     }
 
     
@@ -34,19 +35,10 @@ namespace kd_slam {
       fixed_state=fixed.fixed_state;
       updateCache();
       _buildQuadraticForm(disable_outliers);
+      this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
       fixed.stats=this->stats;
       fixed.H=H;
       fixed.b=b;
-    }
-
-    
-    template <typename Traits_>
-    void ICP_<Traits_>::buildQuadraticFormDual(bool disable_outliers) {
-      buildQuadraticForm(disable_outliers);
-      // J_B = -J_A  =>  H_BB = H_AA, b_B = -b_A, J_A^T J_B = -H_AA
-      H_fixed =  H;
-      b_fixed = -b;
-      H_cross = -H;
     }
 
     template <typename Traits_>

@@ -1,4 +1,6 @@
 #include "line_segments_vbo.h"
+#include "line_segments_vbo_vert.h"
+#include "line_segments_vbo_frag.h"
 
 namespace kd_slam {
   using namespace std;
@@ -6,8 +8,8 @@ namespace kd_slam {
 
   ShaderProgramPtr LineSegmentsVBO::getShaderProgram() {
     if (!_my_program) {
-      ShaderPtr vertex_shader(new Shader("line_segments_vbo.vert", GL_VERTEX_SHADER));
-      ShaderPtr fragment_shader(new Shader("line_segments_vbo.frag", GL_FRAGMENT_SHADER));
+      ShaderPtr vertex_shader(new Shader(line_segments_vbo_vert, line_segments_vbo_vert_len, GL_VERTEX_SHADER));
+      ShaderPtr fragment_shader(new Shader(line_segments_vbo_frag, line_segments_vbo_frag_len, GL_FRAGMENT_SHADER));
       _my_program.reset(new ShaderProgram(vertex_shader, fragment_shader));
     }
     return _my_program;
@@ -16,7 +18,6 @@ namespace kd_slam {
   void LineSegmentsVBO::addSegment(const Eigen::Vector3f& from,
                                    const Eigen::Vector3f& to,
                                    const Eigen::Vector3f& color) {
-    std::lock_guard<std::mutex> guard (draw_mutex);
     segments.push_back(from);
     segments.push_back(color);
     segments.push_back(to);
@@ -47,7 +48,6 @@ namespace kd_slam {
   }
   
   void LineSegmentsVBO::clear() {
-    std::lock_guard<std::mutex> guard (draw_mutex);
     segments.clear();
     unbind();
   }

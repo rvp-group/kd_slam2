@@ -17,10 +17,17 @@
 #
 # Config control:
 #   CONFIGS   -- config directory
-#   SLAM_CONF -- override slam config (auto-selected by variant if unset)
+#   SLAM_CONF -- override slam config for all sequences
+#   SLAM_CONF_HANDHELD -- default: kd_slam_<mode>_handheld_os0-1024.conf
+#   SLAM_CONF_DRIVE    -- default: kd_slam_<mode>_drive_os1-64.conf
 #   BUNDLE_CONF -- override bundle config
 
 set -e
+
+if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
 
 VARIANT=${1:-slam_icp}
 PHASE=${2:-run}
@@ -66,10 +73,8 @@ esac
 [ "$PHASE" = "convert" ] && STAGE=convert
 
 # configs (override with SLAM_CONF / BUNDLE_CONF env vars)
-case $SLAM_MODE in
-  icp)   SLAM_CONF_DRIVE=$CONFIGS/kd_slam_icp_drive.conf ;;
-  cticp) SLAM_CONF_DRIVE=$CONFIGS/kd_slam_cticp_drive.conf ;;
-esac
+SLAM_CONF_DRIVE=${SLAM_CONF_DRIVE:-$CONFIGS/kd_slam_${SLAM_MODE}_drive_os1-64.conf}
+SLAM_CONF_HANDHELD=${SLAM_CONF_HANDHELD:-$CONFIGS/kd_slam_${SLAM_MODE}_handheld_os0-1024.conf}
 BUNDLE_CONF_DRIVE=${BUNDLE_CONF:-$CONFIGS/kd_bundle_drive.conf}
 BUNDLE_CONF_HANDHELD=${BUNDLE_CONF:-$CONFIGS/kd_bundle_handheld.conf}
 
@@ -90,10 +95,7 @@ run_convert() {
   if [ -n "$SLAM_CONF" ]; then
     conf=$SLAM_CONF
   elif is_handheld $seq; then
-    case $SLAM_MODE in
-      icp)   conf=$CONFIGS/kd_slam_icp_handheld.conf ;;
-      cticp) conf=$CONFIGS/kd_slam_cticp_handheld.conf ;;
-    esac
+    conf=$SLAM_CONF_HANDHELD
   else
     conf=$SLAM_CONF_DRIVE
   fi
@@ -122,15 +124,14 @@ run_slam() {
     input=$tree
   elif [ -d "$bag" ]; then
     input=$bag
+  elif [ -f "$bag.boss" ]; then
+    input=$bag.boss
   else
-    echo "SKIP $seq: no tree or bag found"; return
+    echo "SKIP $seq: no tree, bag or boss found"; return
   fi
   if [ -z "$SLAM_CONF" ]; then
     if is_handheld $seq; then
-      case $SLAM_MODE in
-        icp)   conf=$CONFIGS/kd_slam_icp_handheld.conf ;;
-        cticp) conf=$CONFIGS/kd_slam_cticp_handheld.conf ;;
-      esac
+      conf=$SLAM_CONF_HANDHELD
     else
       conf=$SLAM_CONF_DRIVE
     fi

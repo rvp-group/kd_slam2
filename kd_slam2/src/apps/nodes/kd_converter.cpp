@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
   srrg2_core::ArgumentString a_cloud_topic (&cmd, "tc",  "cloud-topic",        "name of cloud in input stream",                      "");
   srrg2_core::ArgumentString a_tree_topic (&cmd, "tt",  "tree-topic",        "name of tree in input stream",                      "");
   srrg2_core::ArgumentString a_imu_topic (&cmd, "ti",  "imu-topic",        "name of imu in input stream",                      "");
-  srrg2_core::ArgumentString a_writer (&cmd, "wr",  "Rosbag2MessageWriter",        "name of writer {Rosbag2MessageWriter,BossMessageWriter}",                      "");
+  srrg2_core::ArgumentString a_writer (&cmd, "wr",  "writer",        "name of writer {Rosbag2MessageWriter,BossMessageWriter}",                      "Rosbag2MessageWriter");
   cmd.parse();
   PropertyContainerManager manager;
   cmd.summary();

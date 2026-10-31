@@ -22,7 +22,6 @@ namespace kd_slam {
       using Frame        = typename T_::Frame;
       using FramePtr     = typename T_::FramePtr;
 
-      using typename T_::EventFrameProcessed;
 
       // solver / factor types from MapType
       using SolverVariableType            = typename MapType::SolverVariableType;
@@ -35,12 +34,18 @@ namespace kd_slam {
       using MultiViewICPFactorPtr         = typename MapType::MultiViewICPFactorPtr;
       using MultiViewCTICPFactor          = typename MapType::MultiViewCTICPFactor;
       using MultiViewCTICPFactorPtr       = typename MapType::MultiViewCTICPFactorPtr;
+
+      
       using SolverFactorBridge            = typename MapType::SolverFactorBridge;
       using SolverFactorBridgePtr         = std::shared_ptr<SolverFactorBridge>;
       using ICPType                       = typename MapType::MultiViewICPFactor::ICP;
       using CTICPType                     = typename MapType::MultiViewCTICPFactor::CTICP;
       using SolverVelocityPriorFactor     = VelocityPriorFactor_<SolverVelocityVariableType>;
-
+      using SolverGravityVariableType     = typename MapType::SolverGravityVariableType;
+      using SolverGravityFactorType       = typename MapType::SolverGravityFactorType;
+      using SolverGravityInfoType         = typename MapType::SolverGravityFactorType;
+      static constexpr bool HasGravity    = MapType::HasGravity;
+      
       // dependent base members
       using T_::_map;
       using T_::pushEvent;

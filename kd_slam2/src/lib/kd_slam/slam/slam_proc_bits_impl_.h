@@ -30,12 +30,18 @@ namespace kd_slam {
 
     template <typename T_>
     void SLAMProc_<T_>::reset() {
+      double ts =_floating_frame->ts;
       BaseType::reset();
       stat_loop_spatial = 0;
       stat_loop_desc2floating = 0;
       stat_loop_desc2kf = 0;
       stat_loop_ICP_tries = 0;
       stat_loop_ICP_OK = 0;
+      if (_descriptor_matcher)
+        _descriptor_matcher->clear();
+      _status=Init;
+      pushEvent(std::make_shared<EventReset>(ts));
+      pushEvent(std::make_shared<EventFrameProcessed>(Init, 0,0,0,0,0,0,ts));
     }
 
     template <typename T_>

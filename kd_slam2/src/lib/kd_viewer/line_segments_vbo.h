@@ -1,11 +1,9 @@
 #pragma once
 #include "vbo_base.h"
 #include <iostream>
-#include <mutex>
 
 namespace kd_slam {
   struct LineSegmentsVBO: public VBOBase{
-    std::mutex draw_mutex;
     
     LineSegmentsVBO();
     ~LineSegmentsVBO();

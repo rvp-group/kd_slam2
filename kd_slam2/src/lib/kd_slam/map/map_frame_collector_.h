@@ -24,13 +24,15 @@ namespace kd_slam {
       using EvOdom  = EventOdometry_<NodeType_>;
       using EvFact  = EventFactorAdded_<NodeType_>;
       using EvPGO   = EventPGOOptimized_<NodeType_>;
-      using EvLoop  = EventLoopSearch_<NodeType_>;
-      using EvReloc = EventRelocalize_<NodeType_>;
-      using EvProc  = EventFrameProcessed_<NodeType_>;
+      using EvLoop  = EventLoopSearch;
+      using EvReloc = EventRelocalize;
+      using EvProc  = EventFrameProcessed;
       using EvVel   = EventVelocity_<NodeType_>;
       using EvFacCh = EventFactorChanged;
+      using EvReset = EventReset;
       using FrameInfoPtr=std::shared_ptr<EvAdded>;
-    
+
+      bool keep_geometry=false;
       std::map<int, FrameInfoPtr> _frames;
       std::map<int, FrameInfoPtr> _keyframes;
       std::map<int, std::list<std::shared_ptr<EvVel> > > _velocities;

@@ -1,6 +1,6 @@
 #pragma once
 #include "zero_vel_motion_model_.h"
-#include "kd_slam/utils/imu_filter.h"
+#include "imu_filter.h"
 namespace kd_slam{
   namespace slam {
     template <typename TrackerType_>
@@ -23,7 +23,7 @@ namespace kd_slam{
 
       
       IsometryType prediction()  override  {
-        return TrackerType::GeometryTraits::expmap(filter.predDelta());
+        return TrackerType::GeometryTraits::expmap(_T_delta_log);
       }
 
       void doPredict(const Frame& frame) override {
@@ -33,7 +33,7 @@ namespace kd_slam{
                          imu_entry.angular_velocity.template cast<float>(),
                          imu_entry.linear_acceleration.template cast<float>());
         }
-
+        _T_delta_log.template tail<3>()=filter.predDelta().template tail<3>().template cast<float>();
       }
 
       // called by the owner each time a scan is integrated
@@ -42,6 +42,9 @@ namespace kd_slam{
                     const PoseHessianType& sigma=PoseHessianType::Zero()) override {
         Base::doUpdate(delta, sigma);
         filter.update(_last_ts, TrackerType::GeometryTraits::logmap(delta));
+        float alpha=param_motion_model_alpha.value();
+        _T_delta_log.template head<3>()=alpha*_T_delta_log.template head<3>()
+          + (1.f-alpha)*delta.translation();
       }
       // called by the owner when  a keyframe is created/switched/loop_closed
       void onOriginReset(const IsometryType& pose_in_kf = IsometryType::Identity()) override {} 
@@ -58,6 +61,8 @@ namespace kd_slam{
         return filter.predDelta();
       }
     protected:
+      VelocityVectorType _T_delta_log=VelocityVectorType::Zero();
+      
     };
   }
 }

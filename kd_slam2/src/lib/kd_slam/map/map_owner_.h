@@ -31,6 +31,11 @@ namespace kd_slam {
       using SolverPGOFactorType           = typename MapType::SolverPGOFactorType;
       using SolverVelocityVariableType    = typename MapType::SolverVelocityVariableType;
       using SolverVelocityPriorFactorType = typename MapType::SolverVelocityPriorFactorType;
+
+      using SolverGravityVariableType      = typename MapType::SolverGravityVariableType;
+      using SolverGravityFactorType        = typename MapType::SolverGravityFactorType;
+      using SolverGravityInfoType          = typename MapType::SolverGravityFactorType;
+
       using SolverFactorBridge            = typename MapType::SolverFactorBridge;
       using SolverFactorBridgePtr         = typename MapType::SolverFactorBridgePtr;
       using PGOFactor                     = typename MapType::PGOFactor;
@@ -40,13 +45,11 @@ namespace kd_slam {
       using MultiViewCTICPFactor          = typename MapType::MultiViewCTICPFactor;
       using MultiViewCTICPFactorPtr       = typename MapType::MultiViewCTICPFactorPtr;
 
+      
       using EventFrameAdded     = EventFrameAdded_<Node_>;
       using EventKeyframeAdded  = EventKeyframeAdded_<Node_>;
-      using EventFrameProcessed = EventFrameProcessed_<Node_>;
       using EventFactorAdded    = EventFactorAdded_<Node_>;
       using EventPGOOptimized   = EventPGOOptimized_<Node_>;
-      using EventLoopSearch     = EventLoopSearch_<Node_>;
-      using EventRelocalize     = EventRelocalize_<Node_>;
       using EventOdometry       = EventOdometry_<Node_>;
       using EventVelocity       = EventVelocity_<Node_>;
 
@@ -59,6 +62,7 @@ namespace kd_slam {
       virtual double currentStamp() const {return 0;}
       virtual void reset() { if (_map) _map->clear();}
       virtual void syncParams(){}
+      void writePLY(const std::string& filename);
     protected:
       MapOwner_() : _map(std::make_shared<MapType>()) {}
       void saveFrames();
@@ -68,7 +72,7 @@ namespace kd_slam {
       void pushFactorEvents();
       void pushOptimizeEvent(double ts=0, const std::string& msg="");
       void pushFrameProcessedEvent(double ts, KDStatus _status);
-
+      
       // applies velocities to the current keyframes.
       //call the saveFrames first if you want to preserve the original estimate.
       void applyKFVelocities(); 

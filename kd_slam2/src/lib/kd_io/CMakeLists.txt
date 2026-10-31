@@ -1,5 +1,5 @@
 add_library(kd_io SHARED
-  message_queue.cpp scan_utils.cpp
+  scan_utils.cpp
   static_tf_buffer.cpp
   kd_tum_writer.cpp
   kd_state_writer.cpp
@@ -10,8 +10,9 @@ add_library(kd_io SHARED
   queue_message_reader.cpp
   slam_message_data.cpp
   slam_messages.cpp
+  boss_message_reader.cpp
+  boss_message_writer.cpp
   reader_factory.cpp
-  boss_message_reader.cpp boss_message_writer.cpp
   )
 
 target_link_libraries(kd_io lz4 zstd kd_slam_icp_2d kd_slam_icp_3d kd_slam_event kd_slam_frame kd_slam_utils)

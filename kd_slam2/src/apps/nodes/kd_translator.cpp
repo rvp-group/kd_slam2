@@ -16,19 +16,37 @@ const char* banner[] = {
 };
 
 int main(int argc, char** argv) {
-  srrgInit(argc, argv);
+  kd_slam::setupMain(argc, argv);
   using namespace std;
   using namespace kd_slam::cuda;
   srrg2_core::ParseCommandLine cmd(argv, banner);
   srrg2_core::ArgumentString a_config(&cmd, "c",  "config",       "pipeline config file",                                "config.json");
   srrg2_core::ArgumentString a_input (&cmd, "i",  "input",        "name of input bag or mcap file",                      "");
   srrg2_core::ArgumentString a_output (&cmd, "o",  "output",        "name of output mcap",                      "");
-  srrg2_core::ArgumentString a_reader (&cmd, "r",  "reader",        "name of message reader",                  "reader");
-  srrg2_core::ArgumentString a_writer (&cmd, "w",  "writer",        "name of message writer",                  "writer");
+  srrg2_core::ArgumentString a_reader (&cmd, "r",  "reader",        "name of message reader",                  "boh");
+  srrg2_core::ArgumentString a_writer (&cmd, "w",  "writer",        "name of message writer",                  "mah");
+  srrg2_core::ArgumentFlag a_list (&cmd, "l",  "list", "list reader and writers");
   cmd.parse();
   PropertyContainerManager manager;
   cmd.summary();
   manager.read(a_config.value());
+  if (a_list.isSet()) {
+    cerr << "List mode" << endl;
+    auto named_instances=manager.namedInstances();
+    for (auto [name, val]: named_instances) {
+      auto r=std::dynamic_pointer_cast<MessageReader>(val);
+      if (r) {
+        cerr << "name: " << name << "\t type: " << val->className() << endl;
+        continue;
+      }
+      auto w=std::dynamic_pointer_cast<MessageWriter>(val);
+      if (w) {
+        cerr << "name: " << name << "\t type: " << val->className() << endl;
+        continue;
+      }
+    }
+    return 0;
+  }
   auto _reader = manager.getByName(a_reader.value());
   if (!_reader) {
     cerr << "cannot find a reader named [" << a_reader.value() << "] in config" << endl;

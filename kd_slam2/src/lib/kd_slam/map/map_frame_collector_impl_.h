@@ -5,14 +5,28 @@ namespace kd_slam{
 
     template <typename NodeType_>
     MapFrameCollector_<NodeType_>::MapFrameCollector_(){
-      registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
+      registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev_) {
+        auto ev=std::make_shared<EvAdded>(*ev_);
         _frames[ev->count]=ev;
+        auto previous=_current;
         _current=ev;
+        
+        // cloud deletion
+        if (!previous) // no prev, nofin 2 do
+          return;
+        if (previous->count==_current->count) // same as  bfo, nofin
+          return;
+        if (! keep_geometry || previous->kf_ref>=0 ) { // no wanna keep geometry OR previous was not a kf, we blast the cloud
+          previous->vpoints.clear();
+          previous->vpoints.shrink_to_fit();
+        }
+         
       });
 
       registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
         if (!_current)
           return;
+        _current->kf_ref=ev->kf_ref;
         _current->pose_in_kf = ev->pose_in_kf;
       }
         );
@@ -26,9 +40,8 @@ namespace kd_slam{
       });
 
       registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
-        if (! _current || ev->matched_ref<0)
+        if (! _current)
           return;
-        _current->kf_ref=ev->matched_ref;
       });
     
       registerCallback<EvFact>([this](std::shared_ptr<EvFact> ev) {
@@ -45,6 +58,14 @@ namespace kd_slam{
           _velocities[ev->count].push_back(ev);
       });
 
+      registerCallback<EvReset>([this](std::shared_ptr<EvReset> ev) {
+        _frames.clear();
+        _keyframes.clear();
+        _velocities.clear();
+        _factors.clear();
+        _current.reset();
+      });
+
       registerCallback<EvPGO>([this](std::shared_ptr<EvPGO> ev) {
         for (auto& [ref, global_pose] : ev->poses_after) {
           auto it = _keyframes.find(ref);
@@ -56,8 +77,6 @@ namespace kd_slam{
       registerCallback<EvProc>([this](std::shared_ptr<EvProc> ev) {
         if (!_current)
           return;
-        _current->vpoints.clear();
-        _current->vpoints.shrink_to_fit();
       });
     }
 

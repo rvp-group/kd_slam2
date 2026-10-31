@@ -23,6 +23,7 @@ namespace kd_slam {
     void CTICP_<Traits_>::buildQuadraticForm(bool disable_outliers) {
       updateCache();
       _buildQuadraticForm(disable_outliers);
+      this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
     }
 
     template <typename Base_>
@@ -32,6 +33,7 @@ namespace kd_slam {
       fixed_state=fixed.fixed_state;
       updateCache();
       _buildQuadraticForm(disable_outliers);
+      this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
       fixed.stats=this->stats;
       fixed.H=H;
       fixed.b=b;
@@ -42,6 +44,7 @@ namespace kd_slam {
     void CTICP_<Traits_>::buildQuadraticFormDual(bool disable_outliers) {
       updateCache();
       _buildQuadraticFormDual(disable_outliers);
+      this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
     }
 
     template <typename Traits_>

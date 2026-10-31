@@ -54,6 +54,7 @@ namespace kd_slam {
 
     TreeCUDA_(const KDTreeBase& src);
 
+    
     void applyVelocitiesInPlace(const VelocityVectorType& v, bool skip_leaves = false) override;
 
     __host__ std::shared_ptr<KDTreeBase> clone() const override;

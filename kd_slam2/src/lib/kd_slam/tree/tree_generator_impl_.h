@@ -8,8 +8,12 @@ namespace kd_slam {
   std::shared_ptr<typename TreeGenerator_<Node_>::TreeType >
   TreeGenerator_<Node_>::makeTree(PointsVectorType& src) {
     syncParams();
-    if (src.size()<(size_t)param_leaf_min_points.value())
+    if (src.size()<(size_t)param_leaf_min_points.value()) {
+      std::cerr << "frame drop!!!" << std::endl;
       return nullptr;
+    }
+    good_leaf_predicate.min_normal_incidence=policy.min_normal_incidence;
+    good_leaf_predicate.min_points=policy.min_points;
     auto tree=std::make_shared<TreeType>(src, policy);
     tree->prune(good_leaf_predicate);
     if ((int)tree->_num_leaves<param_tree_min_good_leaves.value())

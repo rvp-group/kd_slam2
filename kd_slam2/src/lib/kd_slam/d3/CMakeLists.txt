@@ -4,9 +4,10 @@ add_library(kd_slam_icp_3d
             descriptor.cpp
             cticp.cpp
             icp.cpp
+            gravity_factor.cpp
             typedefs.cpp)
             
-target_link_libraries(kd_slam_icp_3d ${srrg2_core_LIBRARIES})
+target_link_libraries(kd_slam_icp_3d ${srrg2_core_LIBRARIES} ${srrg2_solver_LIBRARIES})
 
 add_library(kd_slam_scanner_3d SHARED scanner.cpp)
 

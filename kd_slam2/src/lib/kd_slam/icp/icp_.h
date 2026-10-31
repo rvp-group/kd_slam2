@@ -117,13 +117,6 @@ namespace kd_slam {
       // returns the pose-only information matrix (6x6); for ICP this is H itself
       const HessianType& poseHessian() const { return H; }
 
-      // ---- dual outputs (populated by buildQuadraticFormDual) ------------------
-      // By symmetry of e = (pA-pB).(nA+nB): J_B = -J_A always.
-      // Hence H_fixed = H, b_fixed = -b, H_cross (J_A^T J_B) = -H.
-      HessianType     H_fixed;   // = H
-      CoefficientType b_fixed;   // = -b
-      HessianType     H_cross;   // = -H  (J_A^T J_B off-diagonal block)
-
       // ---- core interface ------------------------------------------------------
       static __CUDA_EXPORT_INLINE__
       void quadraticTerm(DestView& dest, int tid,
@@ -137,9 +130,6 @@ namespace kd_slam {
 
       void buildQuadraticForm(bool disable_outliers=false) override;
       void buildQuadraticForm(FixedEntryBase& fixed, bool disable_outliers=false) override;
-      // Non-virtual: delegates to buildQuadraticForm() then fills H_fixed/b_fixed/H_cross
-      // using J_B = -J_A symmetry -- no extra workspace needed.
-      void buildQuadraticFormDual(bool disable_outliers=false);
       bool oneRound(bool disable_update=false, bool disable_outliers=false) override;
       std::ostream& printStatus(std::ostream& os);
       virtual ~ICP_();
@@ -152,7 +142,6 @@ namespace kd_slam {
       void updateCache();
       virtual void _buildQuadraticForm(bool disable_outliers=false) = 0;
       QuadraticTermCache _cache;
-      FixedEntry _acc_fixed;
       State _saved_start_moving_state;
       State _saved_start_fixed_state;
     };

@@ -19,9 +19,9 @@ namespace kd_slam {
       if (_descriptor_matcher) {
         if (src_->isGPU()) {
           TreeCPU_<TreeBaseType> t_cpu(*src_->tree);
-          desc = DescriptorExtractor::extract(t_cpu, 0);
+          desc = DescriptorExtractor::extract(t_cpu);
         } else {
-          desc = DescriptorExtractor::extract(*src_->tree, 0);
+          desc = DescriptorExtractor::extract(*src_->tree);
         }
       }
       auto src = FrameTree::toCompute(src_, isGPU());
@@ -54,7 +54,8 @@ namespace kd_slam {
         _floating_frame->velocity = _motion_model->velocityLog() / static_cast<Scalar>(_motion_model->frameDuration());
         pushEvent(std::make_shared<EventVelocity>(_floating_frame->ts,
                                                   _floating_frame->frame_count,
-                                                  _floating_frame->velocity));
+                                                  _floating_frame->velocity,
+                                                  EventVelocity::Predicted));
         _floating_frame->applyVelocity();
       }
       vpoints = src_->tree->extractVPoints();
@@ -91,6 +92,8 @@ namespace kd_slam {
         _floating_frame->pose_in_world = _keyframe->pose_in_world * _pose_in_kf;
         IsometryType T_delta  = pose_in_kf_prev.inverse() * _pose_in_kf;
         _motion_model->doUpdate(T_delta, _odom_aligner->getPoseHessian());
+        _floating_frame->gravity=_motion_model->gravity();
+        _floating_frame->gravity_info=_motion_model->gravityInfo();
       } else {
         cerr << "SOLVER DIVERGED at frame " << _frame_idx << "\n";
         throw std::runtime_error("divergence");
@@ -100,7 +103,8 @@ namespace kd_slam {
         _floating_frame->velocity = _odom_aligner->velocities();
         pushEvent(std::make_shared<EventVelocity>(_floating_frame->ts,
                                                   _floating_frame->frame_count,
-                                                  _floating_frame->velocity));
+                                                  _floating_frame->velocity,
+                                                  EventVelocity::Correction));
         _floating_frame->applyVelocity();
         vpoints = _floating_frame->tree->extractVPoints();
         pushEvent(std::make_shared<EventFrameAdded>(_floating_frame->ts,
@@ -113,10 +117,12 @@ namespace kd_slam {
       }
 
       pushEvent(std::make_shared<EventOdometry>(_floating_frame->ts,
+                                                (_keyframe ? _keyframe->ref() : -1),
+                                                Odometry,
                                                 _pose_in_kf,
                                                 _floating_frame->pose_in_world,
                                                 _odom_aligner->stats,
-                                                _odom_aligner->coverage(),
+                                                _odom_aligner->stats.coverage(),
                                                 _odom_aligner->moving_leaves_stats));
       ++_frame_idx;
     }
@@ -125,7 +131,7 @@ namespace kd_slam {
     bool TrackerProc_<Base_>::shouldSwitchKeyframe(const IsometryType& X,
                                                const ICPStats& stats) const {
       return (stats.inlierRatio() < _tracker_params.min_inlier_frac)
-        || (_odom_aligner->coverage()< _tracker_params.min_coverage)
+        || (stats.coverage()< _tracker_params.min_coverage)
         || (X.translation().norm() > _tracker_params.max_kf_trans)
         || (fabs(GeometryTraits::getAngle(X.linear())) > _tracker_params.max_kf_rot_rad);
     }

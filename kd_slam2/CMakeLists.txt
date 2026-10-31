@@ -19,7 +19,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -Wall -Warray-bounds=0 -Wno-overloaded-virtual -Wno-unused-parameter")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -Wall -Warray-bounds=0 -Wno-overloaded-virtual -Wno-unused-parameter -fmax-errors=1 -ftemplate-backtrace-limit=2")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99 -fPIC -Wall -Warray-bounds=0 -Wno-unused-parameter")
 if (HAVE_CUDA)
   add_definitions(-DSRRG_USE_CUDA)
@@ -61,7 +61,10 @@ set(KD_SLAM2_LIBRARIES
   kd_slam_utils
   kd_slam_motion_model
   kd_viewer
+  kd_net
+  kd_http
 )
+
 if (HAVE_CUDA)
   list(APPEND KD_SLAM2_LIBRARIES
     kd_slam_cuda_init

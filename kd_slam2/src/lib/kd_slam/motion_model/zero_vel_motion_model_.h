@@ -76,6 +76,11 @@ namespace kd_slam{
       void setTracker(TrackerType* t) {_tracker=t;}
       double frameDuration()          const { return _frame_duration; }
       virtual VelocityVectorType velocityLog() const {return VelocityVectorType::Zero();}
+
+      virtual bool hasGravity() const   { return false;}
+      virtual Eigen::Vector3f gravity() const { return Eigen::Vector3f::Zero();}
+      virtual Eigen::Matrix3f gravityInfo() const { return Eigen::Matrix3f::Zero();}
+      
     protected:
       void handleLog() {
         using namespace std;
@@ -90,7 +95,8 @@ namespace kd_slam{
         _log_stream.reset(new std::ofstream(_prev_log_stream_fname));
         *_log_stream << "#TAG ts <data>" << endl;
         *_log_stream << "#IMU    ts gx gy gz ax ay az " << endl;
-        *_log_stream << "#UPDATE ts dx dy dz wx wy wz " << " # this is the delta since last update in logmap" << endl;
+        *_log_stream << "#UPDATE ts dx dy dz wx wy wz "
+                     << " # this is the delta since last update in logmap" << endl;
       }
       bool _param_changed=false;
       std::string _prev_log_stream_fname="";

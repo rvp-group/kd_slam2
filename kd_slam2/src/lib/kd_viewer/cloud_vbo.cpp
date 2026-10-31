@@ -1,6 +1,10 @@
 #include "cloud_vbo.h"
 #include <iostream>
 #include <algorithm>
+#include "cloud_vbo_frag.h"
+#include "cloud_vbo_vert.h"
+#include "cloud_vbo_normal_vert.h"
+#include "line_segments_vbo_frag.h"
 
 namespace kd_slam {
   using namespace std;
@@ -10,8 +14,8 @@ namespace kd_slam {
 
   ShaderProgramPtr PointNormal3fKDCloudVBO::getShaderProgram() {
     if (!_my_program) {
-      ShaderPtr vertex_shader(new Shader("cloud_vbo.vert", GL_VERTEX_SHADER));
-      ShaderPtr fragment_shader(new Shader("cloud_vbo.frag", GL_FRAGMENT_SHADER));
+      ShaderPtr vertex_shader(new Shader(cloud_vbo_vert, cloud_vbo_vert_len, GL_VERTEX_SHADER));
+      ShaderPtr fragment_shader(new Shader(cloud_vbo_frag, cloud_vbo_frag_len, GL_FRAGMENT_SHADER));
       _my_program.reset(new ShaderProgram(vertex_shader, fragment_shader));
       if (vertex_shader->_shader_id==0)
         throw std::runtime_error("no vertex shader loaded");
@@ -25,8 +29,8 @@ namespace kd_slam {
 
   ShaderProgramPtr PointNormal3fKDCloudVBO::NormalsVBO::getShaderProgram() {
     if (!_my_program) {
-      ShaderPtr vertex_shader(new Shader("cloud_vbo_normal.vert", GL_VERTEX_SHADER));
-      ShaderPtr fragment_shader(new Shader("line_segments_vbo.frag", GL_FRAGMENT_SHADER));
+      ShaderPtr vertex_shader(new Shader(cloud_vbo_normal_vert, cloud_vbo_normal_vert_len, GL_VERTEX_SHADER));
+      ShaderPtr fragment_shader(new Shader(line_segments_vbo_frag, line_segments_vbo_frag_len, GL_FRAGMENT_SHADER));
       _my_program.reset(new ShaderProgram(vertex_shader, fragment_shader));
       if (vertex_shader->_shader_id==0)
         throw std::runtime_error("no vertex shader loaded");

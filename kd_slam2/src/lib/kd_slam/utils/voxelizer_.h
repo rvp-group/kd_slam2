@@ -35,6 +35,8 @@ namespace kd_slam {
       PARAM(srrg2_core::PropertyFloat, range_max,    "max lidar range [m]",               100.f, &_params_changed);
       PARAM(srrg2_core::PropertyFloat, space_res,    "spatial voxel res [m]; 0=disable",  0.f,   &_params_changed);
       PARAM(srrg2_core::PropertyFloat, time_res,     "temporal voxel res [s]; 0=disable", 0.f,   &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, slive_filter,    "fraction of the scan revolution that should be good to emit a valid scan", 0.7f,   &_params_changed);
+      PARAM(srrg2_core::PropertyInt,   duration_cycles,    "warmup cycles to initialize duration", 5,   &_params_changed);
 
       static constexpr int IndexDim =
         PointTraits_::HasTimestamp ?
@@ -57,7 +59,9 @@ namespace kd_slam {
       mutable bool _params_changed = true;
       Scalar _inv_space_resolution, _inv_time_resolution;
       double _min_ts;
+      double _scan_duration=0.1;
       size_t _previous_voxel_size=0;
+      int  num_clouds=0;
     };
     
   }

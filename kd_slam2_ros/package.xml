@@ -15,6 +15,7 @@
   <depend>kd_slam2_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rosbag2_cpp</depend>
+  <depend>rosbag2_transport</depend>
   <depend>rosbag2_storage</depend>
   <depend>sensor_msgs</depend>
   <depend>nav_msgs</depend>

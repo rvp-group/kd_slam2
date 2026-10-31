@@ -1,5 +1,4 @@
 #pragma once
-#define GL_GLEXT_PROTOTYPES 1
 #include <Eigen/Core>
 #include <GL/gl.h>
 #include <memory>
@@ -10,7 +9,7 @@ namespace kd_slam {
     unsigned int _shader_id=0;
     GLenum shader_type;
     int source_fd=-1;
-    Shader(std::string shader_path, GLenum shader_type_=GL_VERTEX_SHADER);
+    Shader(const char* shader_program, size_t p_size, GLenum shader_type_=GL_VERTEX_SHADER);
     ~Shader();
   };
   using ShaderPtr=std::shared_ptr<Shader>;

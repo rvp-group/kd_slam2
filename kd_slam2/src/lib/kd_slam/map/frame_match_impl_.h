@@ -76,7 +76,7 @@ namespace kd_slam {
 
       stats        = aligner.stats;
 
-      coverage = aligner.coverage();
+      coverage = stats.coverage();
       
       inlier_ratio = stats.inlierRatio();
       score = stats.score();

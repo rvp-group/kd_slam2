@@ -183,6 +183,8 @@ namespace kd_slam {
       auto perm=breadthFirstPermutation();
       applyPermutation(perm);
       recomputeLeaves();
+      _nodes_storage.shrink_to_fit();
+      _nodes_ptr=_nodes_storage.data();
       return perm.size();
     }
 

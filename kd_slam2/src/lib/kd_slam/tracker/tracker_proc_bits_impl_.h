@@ -27,6 +27,7 @@ namespace kd_slam {
 
     template <typename Base_>
     void TrackerProc_<Base_>::reset() {
+      Base_::reset();
       _pose_in_kf.setIdentity();
       _map->clear();
       _floating_frame.reset();

@@ -33,7 +33,7 @@ namespace kd_slam {
     } else {
       const auto& t = T.translation();
       float theta = std::atan2(T.linear()(1,0), T.linear()(0,0));
-      os << t.x() << " " << t.y() << theta;
+      os << t.x() << " " << t.y() << " " << theta;
     }
   }
 

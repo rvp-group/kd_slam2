@@ -4,39 +4,29 @@ namespace kd_slam {
   namespace event {
 
     void EventQueue::pushEvent(EventBasePtr ev)  {
-      std::unique_lock<std::mutex> lk(mtx);
-      q.push(ev);
-      cv.notify_one();
+      q.push(std::move(ev));
     }
-      
-    EventBasePtr EventQueue::popEvent()  {
-      std::unique_lock<std::mutex> lk(mtx);
-      cv.wait(lk,[&]{return ! q.empty() || is_done;});
-      EventBasePtr e=nullptr;
-      if (! q.empty()) {
-        e=q.front();
-        q.pop();
-      } 
-      return e;
+
+    bool EventQueue::pop(EventBasePtr& ev)  {
+      return q.pop(ev);
     }
+
     void EventQueue::flush() {
-      while (size()) {
-        auto e=popEvent();
+      EventBasePtr e;
+      while (size() && pop(e))
         EventPublisher::pushEvent(e);
-      }
     }
+
     void EventQueue::setDone()  {
-      is_done=true;
-      cv.notify_all();
+      q.setDone();
       EventPublisher::setDone();
     }
-      
+
     bool EventQueue::isDone() const  {
-      return is_done;
+      return q.done;
     };
 
     size_t EventQueue::size() const {
-      std::unique_lock<std::mutex> lk(mtx);
       return q.size();
     }
   }

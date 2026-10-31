@@ -10,51 +10,33 @@
 #include <sys/mman.h>
 #include <fstream>
 
-
-
 namespace kd_slam {
   using namespace std;
-  static const char* PCD_SLAM_VIEWER_SHADERS_PATH=SHADERS_PATH ;
   static constexpr int INFO_LOG_SIZE=512;
-  
-  Shader::Shader(std::string shader_path, GLenum shader_type_) {
-    shader_type=shader_type_;
-    std::string vertex_shader_path=std::string(PCD_SLAM_VIEWER_SHADERS_PATH)+"/"+shader_path;
-    std::cerr << "loading shader [" << vertex_shader_path << "]" << endl;
-    std::vector<std::string> strings;
-    ifstream is(vertex_shader_path);
-    while(is){
-      constexpr int  LINE_LENGTH=1024;
-      char buf[LINE_LENGTH];
-      is.getline(buf,LINE_LENGTH);
-      string s(buf);
-      s+=std::string("\n");
-      strings.push_back(s);
-    }
-    std::vector<const char*> lines(strings.size());
-    for(size_t i=0; i<strings.size(); ++i)
-      lines[i]=&(strings[i][0]);
 
+
+  Shader::Shader(const char* prog, size_t psize, GLenum shader_type_){
+    std::string strprog(prog, prog+psize);
+    shader_type=shader_type_;
     _shader_id = glCreateShader(shader_type);
     if (_shader_id==0) {
       throw std::runtime_error("can't create a shader");
     }
-    glShaderSource(_shader_id, lines.size(), lines.data(), 0);
+    const GLchar* prog_ptr=(const GLchar*) strprog.data();;
+    glShaderSource(_shader_id, 1, &prog_ptr, 0);
 
     glCompileShader(_shader_id);
     int success;
     char info_log[INFO_LOG_SIZE];
     glGetShaderiv(_shader_id, GL_COMPILE_STATUS, &success);
     if (!success) {
-      cerr <<"program: [" <<vertex_shader_path <<"]" << endl;
-      for (auto c: lines) {
-        cerr << c << endl;
-      }
+      cerr << strprog;
       glGetShaderInfoLog(_shader_id, INFO_LOG_SIZE, NULL, info_log);
       std::cout << "ERROR::SHADER::VERTEX::COMPILATION_FAILED\n" << info_log << std::endl;
       throw std::runtime_error("ABORT");
     }
   }
+
   Shader::~Shader() {
     glDeleteShader(_shader_id);
   }

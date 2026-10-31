@@ -64,11 +64,12 @@ namespace kd_slam {
       _keyframe   = best.moving_frame;
       _pose_in_kf = best.pose.inverse();
       _floating_frame->pose_in_world = _keyframe->pose_in_world * _pose_in_kf;
-      ev_rel.matched_ref=_keyframe->ref();
       _motion_model->onOriginReset(_pose_in_kf);
 
       pushEvent(std::make_shared<EventRelocalize>(ev_rel));
       pushEvent(std::make_shared<EventOdometry>(_floating_frame->ts,
+                                                _keyframe->ref(),
+                                                Relocalize,
                                                 _pose_in_kf,
                                                 _floating_frame->pose_in_world,
                                                 best.stats,

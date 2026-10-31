@@ -52,6 +52,8 @@ Node_<Traits_>::Node_(typename Traits_::PointType* points,
 
   // lambda to make a node and perform side effect on the item counter
   auto makeNode = [&](size_t s, size_t e, const typename LabelPolicy_::LabelPolicyMetadata* parent_metadata) -> size_t {
+    if (s==e)
+      return -1;
     int ret=++idx;
     nodes[ret]=NodeType(points, nodes, idx, s, e, policy, parent_metadata);
     return ret;

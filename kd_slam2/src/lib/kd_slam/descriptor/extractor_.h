@@ -17,8 +17,8 @@ namespace kd_slam {
       using DescriptorType=Descriptor_<NodeType, Size>;
       static constexpr int NumAxesCanonizations=DescriptorType::NumAxesCanonizations;
 
-  
-      static DescriptorType extract(const KDTree& tree, int canonization);  
+      // extracts a descriptor in canonization 0
+      static DescriptorType extract(const KDTree& tree);  
   
     };
 
