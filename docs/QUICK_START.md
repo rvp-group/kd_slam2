@@ -45,15 +45,17 @@ Set them with `confviz -c <config_file>`.
 
 ```bash
 kd_slam \
-    -c $KD_SLAM_CONFIGS/kd_slam_cticp_handheld_os0-1024_squeeze.conf \
+    -c $KD_SLAM_CONFIGS/kd_slam_cticp_handheld_os0-1024.conf \
+    -r $KD_SLAM_CONFIGS/r_squeeze.conf \
     -i $KD_SLAM_TEST/<dataset>/bags/<seq>.boss \
     -om $KD_SLAM_TEST/results/<seq>/<seq>_cticp \
     -os $KD_SLAM_TEST/results/<seq>/<seq>_cticp.kf \
     -ot $KD_SLAM_TEST/results/<seq>/<seq>_cticp.tum \
     -g
 ```
-Use `kd_slam_cticp_drive_os1-64_squeeze.conf` for `campus_train0` and all VBR drive sequences (campus, ciampino),
-`kd_slam_cticp_handheld_os0-1024_squeeze.conf` for all the rest: Newer College, VBR handheld, and the FusionPortable sequences we tested.
+`-r r_squeeze.conf` reads the squeezed sequence (see [Ingesting the data](INGESTING.md)).
+Use `kd_slam_cticp_drive_os1-64.conf` for `campus_train0` and all VBR drive sequences (campus, ciampino),
+`kd_slam_cticp_handheld_os0-1024.conf` for all the rest: Newer College, VBR handheld, and the FusionPortable sequences we tested.
 `-g` opens the viewer (press Space to start); drop it to run headless, add `-web` for HUD and log in a browser.
 Outputs: `<prefix>_map.boss` (map), `<prefix>.kf` (keyframes), `<prefix>.tum` (trajectory).
 

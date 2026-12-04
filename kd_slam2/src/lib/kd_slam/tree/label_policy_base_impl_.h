@@ -53,7 +53,7 @@ namespace kd_slam {
         int k=0;
         for (int r=0; r<Dim; ++r)
           for(int c=r; c<Dim; ++c, ++k)
-            packed(k)=v(r)*v(c);
+            packed(k)=(double)v(r)*(double)v(c);
         for (int r=0; r<Dim; ++r, ++k)
           packed(k)=v(r);
         pt_sum+=packed;

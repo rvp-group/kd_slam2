@@ -4,6 +4,7 @@
 #include "kd_slam/tree/tree_convert_.h"
 #include "kd_slam/tree/tree_cpu_.h"
 #include "kd_io/slam_message_data.h"
+#include "kd_slam/mop/voxel_.h"
 
 namespace kd_slam {
   namespace frame {
@@ -14,7 +15,10 @@ namespace kd_slam {
       using FrameTree        = FrameTree_<NodeType>;
       using Ptr              = std::shared_ptr<FrameTree>;
       using VelocityVectorType = typename NodeType::GeometryTraits::VelocityVectorType;
-      using IsometryType = typename Node_::IsometryType;
+      using IsometryType    = typename Node_::IsometryType;
+      using PointTraits                    = typename Node_::Traits;
+      using Voxel           = typename kd_slam::Voxel_<PointTraits>;
+
       std::shared_ptr<TreeBaseType> tree;
       std::string topic;
       uint64_t bag_offset = 0;
@@ -23,7 +27,13 @@ namespace kd_slam {
       std::map<double, OdometryData> odometries;
       IsometryType T_base_lidar = IsometryType::Identity();
       IsometryType T_base_imu   = IsometryType::Identity();
+      using PointType=typename NodeType::PointType;
+      using VectorType=typename NodeType::VectorType;
       using FrameBase::ts;
+      std::shared_ptr<std::vector<PointType>> points;
+      std::shared_ptr<std::vector<VectorType>> normals;
+      std::shared_ptr<std::vector<Voxel> > voxels;
+
 
       FrameTree_() {ts=0;}
       FrameTree_(double ts_, std::shared_ptr<TreeBaseType> tree_):

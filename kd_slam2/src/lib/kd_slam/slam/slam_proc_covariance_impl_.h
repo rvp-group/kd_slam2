@@ -15,7 +15,7 @@ namespace kd_slam {
         double traversalCost(FrameBase& src_, FrameBase& dest_, FactorBase& factor_) override {
           if (! factor_.is_valid)
             return std::numeric_limits<double>::max();
-          return 1.0;
+          return (Scalar(1)/std::max(factor_.trans_lambda_min, 1e-3f));
         }
 
         void traverseFactor(FrameBase& src_, FrameBase& dest_, FactorBase& factor_) override {

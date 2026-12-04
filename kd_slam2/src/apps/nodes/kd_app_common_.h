@@ -48,7 +48,7 @@ namespace kd_slam {
       std::function<void()> on_map_save = [](){};
 
       std::function<void()> on_ply_save = [](){};
-
+      
       void setup(std::shared_ptr<ProcType>    proc,
                  std::shared_ptr<LoaderType>  loader,
                  const std::list<kd_slam::event::EventSinkPtr>& sinks) {
@@ -87,26 +87,5 @@ namespace kd_slam {
     };
 
   } // namespace apps
-
-  void setupMain(int argc, char**argv) {
-    srrgInit(argc, argv);
-    std::string dl_path=crawlForFile("dl.conf");
-    std::ifstream is(dl_path);
-    if (is.good()) {
-      ConfigurableManager::initFactory(dl_path);
-    }
-    
-    bool load_cuda_init=dlopen("libkd_slam_cuda_init.so",RTLD_GLOBAL | RTLD_NOW);
-    bool load_2d_icp=dlopen("libkd_slam_icp_2d_cuda.so",RTLD_GLOBAL | RTLD_NOW);
-    bool load_2d_slam=dlopen("libkd_slam_slam_2d_cuda.so",RTLD_GLOBAL | RTLD_NOW);
-    bool load_3d_icp=dlopen("libkd_slam_icp_3d_cuda.so",RTLD_GLOBAL | RTLD_NOW);
-    bool load_3d_slam=dlopen("libkd_slam_slam_3d_cuda.so",RTLD_GLOBAL | RTLD_NOW);
-    cerr << "loading cuda layer: " << endl;
-    cerr << " CUDA_INIT: " << load_cuda_init << endl;
-    cerr << " ICP_2D:    " << load_2d_icp << endl;
-    cerr << " SLAM_2D:   " << load_2d_slam << endl; 
-    cerr << " ICP_3D:    " << load_3d_icp << endl;
-    cerr << " SLAM_3D:   " << load_3d_slam << endl;
-  }
 
 } // namespace kd_slam

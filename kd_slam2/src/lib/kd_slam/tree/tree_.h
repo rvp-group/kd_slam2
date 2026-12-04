@@ -56,6 +56,8 @@ namespace kd_slam {
 
     virtual ~Tree_(){}
     virtual std::shared_ptr<Tree_<Node_> > clone() const = 0;
+
+    virtual void getNormals(std::vector<VectorType>& normals) const {};
   };
 
 } // namespace kd_slam

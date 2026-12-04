@@ -38,7 +38,7 @@ namespace kd_slam {
       using AlignerBaseType::_fixed_forest;
       using AlignerBaseType::_pose_prior_Z;
       using AlignerBaseType::_pose_prior_info;
-      using AlignerBaseType::moving_leaves_stats;
+      using AlignerBaseType::_moving_leaves_stats;
       // ---- TreeAlignerBase_ virtual implementations -----------------------
       IsometryType    getX()               const override { return moving_state.X; }
       void            setX(const IsometryType& X) override { moving_state.X = X; }
@@ -56,16 +56,16 @@ namespace kd_slam {
         if (!this->_params_changed)
           return;
         AlignerBaseType::syncParams();
-        params.kernel_threshold      = this->param_kernel_threshold.value();
-        params.inlier_only_kernel_threshold      = this->param_inlier_only_kernel_threshold.value();
+        params.kernel_threshold      = this->param_kernel_threshold.constValue();
+        params.inlier_only_kernel_threshold      = this->param_inlier_only_kernel_threshold.constValue();
 
-        params.damping               = this->param_damping.value();
-        params.max_error             = this->param_max_error.value();
-        params.min_normal_cos        = this->param_min_normal_cos.value();
-        params.min_good_measurements = this->param_min_good_measurements.value();
-        params.mean_distance_min     = this->param_mean_distance_min.value(); 
-        params.mean_distance_max     = this->param_mean_distance_max.value(); 
-        params.mean_distance_gain    = this->param_mean_distance_gain.value();
+        params.damping               = this->param_damping.constValue();
+        params.max_error             = this->param_max_error.constValue();
+        params.min_normal_cos        = this->param_min_normal_cos.constValue();
+        params.min_good_measurements = this->param_min_good_measurements.constValue();
+        params.mean_distance_min     = this->param_mean_distance_min.constValue(); 
+        params.mean_distance_max     = this->param_mean_distance_max.constValue(); 
+        params.mean_distance_gain    = this->param_mean_distance_gain.constValue();
         this->_params_changed = false;
       }
 

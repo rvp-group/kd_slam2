@@ -10,8 +10,8 @@
 using namespace std;
 
 void UsbGPS::open() {
-  const std::string& device=param_device.value();
-  int baudrate=param_baudrate.value();
+  const std::string& device=param_device.constValue();
+  int baudrate=param_baudrate.constValue();
   fd=serial_open(device.c_str());
   if (fd<0) {
     throw std::runtime_error("USB-GPS, Open");

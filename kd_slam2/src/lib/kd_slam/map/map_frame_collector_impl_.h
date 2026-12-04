@@ -6,8 +6,19 @@ namespace kd_slam{
     template <typename NodeType_>
     MapFrameCollector_<NodeType_>::MapFrameCollector_(){
       registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev_) {
+        if (ev_->reason==FrameAddedMop) {
+          if (keep_geometry) {
+            auto it=_frames.find(ev_->count);
+            if (it==_frames.end())
+              return;
+            it->second->vpoints=ev_->vpoints;
+          }
+          return;
+        }
         auto ev=std::make_shared<EvAdded>(*ev_);
+        
         _frames[ev->count]=ev;
+
         auto previous=_current;
         _current=ev;
         

@@ -79,7 +79,6 @@ static inline KDTreeMsgType makeKDTreeMessage(const KDTreeType&  src,
   msg.tree._nodes_ptr        = msg.tree._nodes_storage.empty()
                                    ? nullptr : msg.tree._nodes_storage.data();
   msg.tree._num_nodes        = src._num_nodes;
-  msg.tree._points_storage   = nullptr;
   msg.tree._points_ptr       = nullptr;
   msg.tree._num_points       = 0;
   return msg;

@@ -31,7 +31,7 @@ struct ICP_CPU_: public Base_ {
   using DiagPoseType        = typename Base::DiagPoseType;
   using PointsVectorType    = std::vector<PointType>;
   using NodesVectorType     = std::vector<NodeType>;
-  using Base::moving_leaves_stats;
+  using Base::_moving_leaves_stats;
   PARAM(srrg2_core::PropertyInt,   num_threads,        "max threads 0/1: disable mt", 0, nullptr);
   
   static constexpr bool IsGPU=false;
@@ -44,7 +44,6 @@ struct ICP_CPU_: public Base_ {
   
 protected:
   void _buildQuadraticForm(bool disable_outliers=false) override;
-
 };
 
 } } // namespace kd_slam::icp

@@ -20,6 +20,12 @@ namespace kd_slam {
       static constexpr int VelocityVectorDim = 3;
       using VelocityVectorType   = Eigen::Matrix<Scalar, VelocityVectorDim, 1>;
 
+      static constexpr int AnglesDim = 1;
+      using AnglesType = Eigen::Matrix<Scalar,AnglesDim, 1>;
+
+      __CUDA_EXPORT_INLINE__
+      static AnglesType toAngles(const VectorType& v);
+      
       __CUDA_EXPORT_INLINE__
       static MatrixType rot2d(Scalar_ theta);
 
@@ -55,7 +61,12 @@ namespace kd_slam {
                                   VectorType& mean,
                                   VectorType& direction,
                                   double dts_mean);
-      
+
+      __CUDA_EXPORT_INLINE__
+      static void applyVelocities(const VelocityVectorType& v,
+                                  VectorType& p,
+                                  double dts_mean);
+
       __CUDA_EXPORT_INLINE__
       static Scalar getAngle(const MatrixType& R);
     };

@@ -10,12 +10,28 @@ namespace kd_slam {
       if (!_descriptor_matcher)
         return nullptr;
 
+      if (_pose_in_kf.translation().norm()
+          <(_slam_params.loop_icp_consensus_arm_ratio
+            *_slam_params.loop_icp_consensus_max_translation)) {
+        ++stat_loop_arm_skip;
+        return nullptr;
+      }
       // 1st pass: spatial chi2 filter
       unordered_map<int, Match> candidates;
-      vector<int> allowed_refs;
+      vector<int> all_refs;
       EventLoopSearch ev_loop(_floating_frame->ts);
-      filterSpatially(candidates, allowed_refs, _slam_params.loop_thresholds);
-      if (candidates.empty()) {
+      filterSpatially(candidates, all_refs, _slam_params.loop_thresholds);
+      vector<int> allowed_refs;
+      allowed_refs.reserve(all_refs.size());
+      for (const auto a: all_refs) {
+        if (_loop_tainted.count(a)) {
+          candidates.erase(a);
+          continue;
+        }
+        allowed_refs.push_back(a);
+      }
+      
+      if (allowed_refs.empty()) {
         pushEvent(std::make_shared<EventLoopSearch>(ev_loop));
         return nullptr;
       }
@@ -102,59 +118,7 @@ namespace kd_slam {
           loop_match.match_result = MatchLoopConsensusFail;
           continue;
         }
-        ++stat_loop_desc2kf;
-
-        /*
-        Match m_ckf_mkf_best(_keyframe, match_kf);
-        IsometryType T_desc_mkf_curr_best=IsometryType::Identity();
-        loop_match.match_result=MatchLoopGraphFail;
-        
-        Scalar best_angle = std::numeric_limits<Scalar>::max();
-        Scalar best_translation= std::numeric_limits<Scalar>::max();
-        for (int fc=0; fc<DescriptorType::NumAxesCanonizations; ++fc) {
-          // chain match_kf->current
-          IsometryType T_desc_mkf_curr=cand.poseFromDescriptors(0, fc).inverse();
-
-          // chain match_kf ->  current_kf  via descriptors of current
-          IsometryType T_desc_mkf_ckf_A = T_desc_mkf_curr * _pose_in_kf.inverse();
-
-          // seek between canonizations the chain T_desc_mkf_ckf via descriptors of current keyframe
-          // trying all canonizations
-          Match m_ckf_mkf(_keyframe, match_kf);
-          for (int c = 0; c < DescriptorType::NumAxesCanonizations; ++c) {
-            IsometryType T_desc_ckf_mkf_cand=m_ckf_mkf.poseFromDescriptors(c);
-            IsometryType  T_delta_desc=T_desc_ckf_mkf_cand*T_desc_mkf_ckf_A;
-            Scalar angle_desc = std::abs(GeometryTraits::angleFromRotation(T_delta_desc.linear()));
-            Scalar translation_desc=T_delta_desc.translation().norm();
-
-            Scalar angle_graph = std::abs(GeometryTraits::angleFromRotation(T_desc_ckf_mkf_cand.linear().transpose()*m_ckf_mkf.poseFromGraph().linear()));
-            if (angle_graph > _slam_params.loop_max_orientation_rad) {
-              continue;
-            }
-          
-            if (angle_desc < best_angle) {
-              best_angle = angle_desc;
-              best_translation=translation_desc;
-              m_ckf_mkf_best.pose=T_desc_ckf_mkf_cand;
-              T_desc_mkf_curr_best=T_desc_mkf_curr;
-              loop_match.match_result=MatchOk;
-            }
-
-          }
-      
-        }
-        ++stat_loop_desc2kf;
-        loop_match.rotation_delta=best_angle;
-        loop_match.translation_delta=best_translation;
-        if (loop_match.match_result!=MatchOk)
-          continue;
-        
-        if (best_angle > _slam_params.loop_consensus_max_orientation_rad
-            || best_translation > _slam_params.loop_consensus_max_translation) {
-          loop_match.match_result=MatchLoopConsensusFail;
-          continue;
-        }                  
-        */
+        ++stat_loop_desc_consensus;
         
         // icp 1: floating w.r.t match_kf
         Match float_match(match_kf, _floating_frame, X_m_f_best);
@@ -165,38 +129,37 @@ namespace kd_slam {
         if (float_match.result!=MatchOk) {
           loop_match.match_result=MatchLoopICPFloatFail;
           loop_match.score=float_match.score;
+          loop_match.nscore=float_match.nscore;
           loop_match.coverage=float_match.coverage;
+          loop_match.overlap=float_match.overlap;
           loop_match.inlier_ratio=float_match.inlier_ratio;
           continue;
         }
-        // --- single ICP: _keyframe (moving) vs matchKF (fixed) ---
+        ++stat_loop_ICP_floating;
+
+        // ICP: _keyframe (moving) vs matchKF (fixed) ---
         Match kf_match(_keyframe, match_kf, _pose_in_kf*float_match.pose.inverse());
         kf_match.desc_distance = dm.dist_match;
-        kf_match.rematch(aligner, _slam_params.factor_thresholds, KDFactorType::Loop);
-
-        ++stat_loop_ICP_tries;
+        kf_match.rematch(aligner, _slam_params.loop_factor_thresholds, KDFactorType::Loop);
 
         loop_match.inlier_ratio=kf_match.inlier_ratio;
         loop_match.score=kf_match.score;
+        loop_match.nscore=kf_match.nscore;
         loop_match.coverage=kf_match.coverage;
+        loop_match.overlap=kf_match.overlap;
+        loop_match.lambda_t=kf_match.lambda_t_ratio;
+        loop_match.info_t=kf_match.transInfo();
+        loop_match.lambda_r=kf_match.lambda_r_ratio;
         loop_match.match_result=kf_match.result;
-        // cerr << "loop match  " << MatchLabelResultStr[kf_match.result]
-        //      << " inlier_ratio: " << kf_match.inlier_ratio
-        //      << " inlier_t:    " << _slam_params.loop_thresholds.min_inlier_ratio
-        //      << " score: " << kf_match.score 
-        //      << " score_t: " << _slam_params.loop_thresholds.min_score << endl;
-        // std::cerr << "KF| ";
-        // kf_match.print(std::cerr);
-        // std::cerr << endl;
 
-        if (kf_match.result != MatchOk) { //TODO use relaxed thresholds and add a further consensus
-          loop_match.match_result=MatchLoopICPKFFail;
-          loop_match.score=kf_match.score;
-          loop_match.coverage=kf_match.coverage;
-          loop_match.inlier_ratio=kf_match.inlier_ratio;
+        // degenerate geometry (icp returns its init) is gated by the factor thresholds
+        if (kf_match.result != MatchOk) {
+          loop_match.match_result= (kf_match.result==MatchFailDegenerate)
+            ? MatchLoopDegenerate : MatchLoopICPKFFail;
+          _loop_tainted.insert(kf_match.moving_frame->ref());
           continue;
         }
-
+        ++ stat_loop_ICP_KF;
         // third consensus: check the ICP chain
         IsometryType icp_error=_pose_in_kf*float_match.pose.inverse()*kf_match.pose.inverse();
 
@@ -214,17 +177,21 @@ namespace kd_slam {
         }
           
         
-        ++stat_loop_ICP_OK;
-
-        if (kf_match.score > best.score)
+        ++stat_loop_ICP_consensus;
+        
+        // giorgio: ideona mo i candidati li butto
+        // anche se so boni. Se ero meno scemo
+        // pensavo a un consenso.
+        // nun l'ho fatto. messo in tudu.
+        
+        if (kf_match.overlap > best.overlap)
           best = kf_match;
       }
-
+       
       pushEvent(std::make_shared<EventLoopSearch>(ev_loop));
       if (best.result != MatchOk) 
         return nullptr;
-      
-      
+      ++stat_loop_ICP_OK;
       if (_map->areConnected(_keyframe->ref(), best.moving_frame->ref())) { 
         //cerr << "illegal closure: " << _keyframe->ref() << " - " << best.moving_frame->ref() << " hops: " << best.moving_frame->hops_from_root << endl;
         return nullptr;

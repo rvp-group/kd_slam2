@@ -54,12 +54,12 @@ namespace kd_slam {
       if (!_param_changed)
         return;
       BaseType::syncParams();
-      _ba_params.ba_range               = param_ba_range.value();
-      _ba_params.ba_disable_hit_ratio = param_ba_disable_hit_ratio.value();
-      _multi_icp_aligner   = std::dynamic_pointer_cast<ICPType>(param_multi_icp_aligner.value());
-      _multi_cticp_aligner = std::dynamic_pointer_cast<CTICPType>(param_multi_cticp_aligner.value());
-      _ba_params.cure_thresholds.min_score=param_cure_min_score.value();
-      _ba_params.cure_thresholds.min_inlier_ratio=param_cure_min_inlier_ratio.value();
+      _ba_params.ba_range               = param_ba_range.constValue();
+      _ba_params.ba_disable_hit_ratio = param_ba_disable_hit_ratio.constValue();
+      _multi_icp_aligner   = std::dynamic_pointer_cast<ICPType>(param_multi_icp_aligner.constValue());
+      _multi_cticp_aligner = std::dynamic_pointer_cast<CTICPType>(param_multi_cticp_aligner.constValue());
+      _ba_params.cure_thresholds.min_score=param_cure_min_score.constValue();
+      _ba_params.cure_thresholds.min_inlier_ratio=param_cure_min_inlier_ratio.constValue();
       
     }
 

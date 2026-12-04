@@ -123,15 +123,17 @@ namespace kd_slam {
                                                 _floating_frame->pose_in_world,
                                                 _odom_aligner->stats,
                                                 _odom_aligner->stats.coverage(),
-                                                _odom_aligner->moving_leaves_stats));
+                                                _odom_aligner->stats.overlap(),
+                                                _odom_aligner->movingLeavesStats()));
       ++_frame_idx;
     }
 
     template <typename Base_>
     bool TrackerProc_<Base_>::shouldSwitchKeyframe(const IsometryType& X,
                                                const ICPStats& stats) const {
-      return (stats.inlierRatio() < _tracker_params.min_inlier_frac)
-        || (stats.coverage()< _tracker_params.min_coverage)
+      return (stats.inlierRatio() < _tracker_params.min_inlier_ratio)
+        || (stats.overlap() < _tracker_params.min_overlap)
+        || (_tracker_params.min_coverage > 0 && stats.coverage() < _tracker_params.min_coverage) // [claudio] 0=off
         || (X.translation().norm() > _tracker_params.max_kf_trans)
         || (fabs(GeometryTraits::getAngle(X.linear())) > _tracker_params.max_kf_rot_rad);
     }

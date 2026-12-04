@@ -42,7 +42,7 @@ namespace kd_slam{
                     const PoseHessianType& sigma=PoseHessianType::Zero()) override {
         Base::doUpdate(delta, sigma);
         filter.update(_last_ts, TrackerType::GeometryTraits::logmap(delta));
-        float alpha=param_motion_model_alpha.value();
+        float alpha=param_motion_model_alpha.constValue();
         _T_delta_log.template head<3>()=alpha*_T_delta_log.template head<3>()
           + (1.f-alpha)*delta.translation();
       }

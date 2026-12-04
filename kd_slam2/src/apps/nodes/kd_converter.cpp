@@ -71,7 +71,7 @@ static int run(PropertyContainerManager& manager,
   }
 
   {
-    auto reader = loader->param_reader.value();
+    auto reader = loader->param_reader.constValue();
     if (reader) {
       if (a_input.isSet())      reader->param_bag_path.setValue(a_input.value());
       if (a_cloud_topic.isSet()) reader->param_topics.value().push_back(a_cloud_topic.value());
@@ -80,7 +80,7 @@ static int run(PropertyContainerManager& manager,
     }
   }
   if (a_output.isSet()) {
-    auto writer = loader->param_writer.value();
+    auto writer = loader->param_writer.constValue();
     if (!writer) {
       writer = makeMessageWriter(a_writer.value());
       if (! writer) {
@@ -97,14 +97,14 @@ static int run(PropertyContainerManager& manager,
 }
 
 int main(int argc, char** argv) {
-  setupMain(argc, argv);
-  srrgInit(argc, argv);
-
   using namespace std;
-  using namespace kd_slam::cuda;
+
+  srrgInit(argc, argv);
+  ConfigurableManager::initFactory(crawlForFile("dl.conf"));
+
   srrg2_core::ParseCommandLine cmd(argv, banner);
   srrg2_core::ArgumentString a_config(&cmd, "c",  "config",       "pipeline config file",                                "config.json");
-  srrg2_core::ArgumentString a_loader(&cmd, "L",  "loader",       "name of loader in config",                            "loader");
+  srrg2_core::ArgumentString a_loader(&cmd, "L",  "preproc",       "name of preprocessor in config",                            "loader");
   srrg2_core::ArgumentFlag   a_2d    (&cmd, "2",  "two-dim",      "use 2D pipeline");
   srrg2_core::ArgumentString a_input (&cmd, "i",  "input",        "name of input bag or mcap file",                      "");
   srrg2_core::ArgumentString a_output (&cmd, "o",  "output",        "name of output mcap",                      "");

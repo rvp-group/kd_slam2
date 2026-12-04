@@ -31,7 +31,12 @@ namespace kd_slam {
     
     struct FrameGraph {
       using FrameMap  = std::map <int, FrameBasePtr>;
-      using FactorSet = std::set<FactorBasePtr>;
+      struct FSCompare {
+        bool operator()(const FactorBasePtr& a, const FactorBasePtr& b) const {
+          return a->_id<b->_id;
+        }
+      };
+      using FactorSet = std::set<FactorBasePtr, FSCompare>;
       using FrameFactorMap=std::map<int, FactorSet>;
 
 
@@ -104,7 +109,7 @@ namespace kd_slam {
       FrameMap _frames;
       FactorSet _factors;
       FrameFactorMap _frame_to_factor;
-    
+      int _max_factor_id=0;
 
     };
 

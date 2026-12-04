@@ -21,11 +21,12 @@
 #   SLAM_CONF_HANDHELD -- default: kd_slam_<mode>_handheld_os0-1024.conf
 #   SLAM_CONF_DRIVE    -- default: kd_slam_<mode>_drive_os1-64.conf
 #   BUNDLE_CONF -- override bundle config
+#   READER_CONF -- optional reader config passed with -r (e.g. r_bag.conf for mcap)
 
 set -e
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
@@ -115,6 +116,17 @@ is_handheld() {
   esac
 }
 
+# [claudio] VBR gt is referenced to mid-scan: shift the estimate by half a sensor period
+# (hh 10 Hz -> -0.05, drive 20 Hz -> -0.025); 0 elsewhere. TS_SHIFT overrides.
+ts_shift() {
+  if [ -n "$TS_SHIFT" ]; then echo $TS_SHIFT; return; fi
+  case $1 in
+    diag_*|colosseo_*|pincio_*|spagna_*) echo -0.05 ;;
+    ciampino_*|campus_*) echo -0.025 ;;
+    *) echo 0 ;;
+  esac
+}
+
 run_slam() {
   local seq=$1
   local tree=$BAGS/${seq}_tree
@@ -144,7 +156,7 @@ run_slam() {
   delete_map $(slam_map $seq)
   echo "=== seq $seq: slam $SLAM_MODE ==="
   /usr/bin/time -f "real %e user %U sys %S" \
-    $RUNNER -c $conf -i $input \
+    $RUNNER -c $conf -i $input ${READER_CONF:+-r $READER_CONF} \
       -om $(slam_map $seq) \
       -os $(kf_file $seq) \
       -ot $(tum_file $seq) \
@@ -223,7 +235,7 @@ do_eval() {
       echo "SKIP $seq: GT not found at $gt"; continue
     fi
     echo "=== $seq: eval ==="
-    $TRAJ_COMPARE "$gt" "$tum" "$eval_dir" \
+    $TRAJ_COMPARE "$gt" "$tum" "$eval_dir" "$(ts_shift $seq)" \
       2>&1 | tee "$eval_dir/${seq}_eval.log"
     ((n++)) || true
   done

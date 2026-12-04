@@ -37,16 +37,18 @@ namespace kd_slam {
     }
 
     template <typename Base_>
-    void TrackerProc_<Base_>::push(std::shared_ptr<frame::FrameBase> f) {
-      if (! f) {
-        _status = Ready;
-        pushEvent(std::make_shared<EventFrameProcessed>(Ready, 0.0, 0.0, 0.0, 0.0));
-        return;
-      }
+    void TrackerProc_<Base_>::_push(std::shared_ptr<frame::FrameBase> f) {
       auto ft = std::dynamic_pointer_cast<FrameTree>(f);
       if (ft) {
         addFrame(ft);
       } 
+    }
+
+    template <typename Base_>
+    void TrackerProc_<Base_>::_onDone() {
+      _status = Ready;
+      pushEvent(std::make_shared<EventFrameProcessed>(Ready, 0.0, 0.0, 0.0, 0.0));
+      return;
     }
 
     
@@ -54,13 +56,14 @@ namespace kd_slam {
     void TrackerProc_<Base_>::syncParams() {
       if (!_param_changed)
         return;
-      _tracker_params.min_inlier_frac       = param_min_inlier_frac.value();
-      _tracker_params.max_kf_trans          = param_max_kf_trans.value();
-      _tracker_params.max_kf_rot_rad        = param_max_kf_rot_deg.value() * float(M_PI / 180.);
-      _tracker_params.min_coverage          = param_min_coverage.value();
-      _odom_aligner        = param_odom_aligner.value();
-      _descriptor_matcher  = param_descriptor_matcher.value();
-      _motion_model = param_motion_model.value();
+      _tracker_params.min_inlier_ratio      = param_tracker_min_inliers_ratio.constValue();
+      _tracker_params.max_kf_trans          = param_tracker_max_kf_trans.constValue();
+      _tracker_params.max_kf_rot_rad        = param_tracker_max_kf_rot_deg.constValue() * float(M_PI / 180.);
+      _tracker_params.min_overlap           = param_tracker_min_overlap.constValue();
+      _tracker_params.min_coverage          = param_tracker_min_coverage.constValue();
+      _odom_aligner        = param_odom_aligner.constValue();
+      _descriptor_matcher  = param_descriptor_matcher.constValue();
+      _motion_model = param_motion_model.constValue();
       if (_motion_model)
         _motion_model->setTracker(this);
       _param_changed = false;

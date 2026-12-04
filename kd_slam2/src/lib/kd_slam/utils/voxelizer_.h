@@ -31,12 +31,12 @@ namespace kd_slam {
       using IsometryType =typename PointTraits_::GeometryTraits::IsometryType;
       static constexpr int Dim=VectorType::RowsAtCompileTime;
 
-      PARAM(srrg2_core::PropertyFloat, range_min,    "min lidar range [m]",               0.f,   &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, range_min,    "min lidar range [m]",               1.f,   &_params_changed);
       PARAM(srrg2_core::PropertyFloat, range_max,    "max lidar range [m]",               100.f, &_params_changed);
       PARAM(srrg2_core::PropertyFloat, space_res,    "spatial voxel res [m]; 0=disable",  0.f,   &_params_changed);
       PARAM(srrg2_core::PropertyFloat, time_res,     "temporal voxel res [s]; 0=disable", 0.f,   &_params_changed);
       PARAM(srrg2_core::PropertyFloat, slive_filter,    "fraction of the scan revolution that should be good to emit a valid scan", 0.7f,   &_params_changed);
-      PARAM(srrg2_core::PropertyInt,   duration_cycles,    "warmup cycles to initialize duration", 5,   &_params_changed);
+      PARAM(srrg2_core::PropertyInt,   duration_cycles,    "warmup cycles to initialize duration (<2 disabled)", 5,   &_params_changed);
 
       static constexpr int IndexDim =
         PointTraits_::HasTimestamp ?
@@ -48,10 +48,10 @@ namespace kd_slam {
       void syncParams() {
         if (!_params_changed)
           return;
-        params.range_min    = param_range_min.value();
-        params.range_max    = param_range_max.value();
-        params.space_res    = param_space_res.value();
-        params.time_res     = param_time_res.value();
+        params.range_min    = param_range_min.constValue();
+        params.range_max    = param_range_max.constValue();
+        params.space_res    = param_space_res.constValue();
+        params.time_res     = param_time_res.constValue();
         _params_changed = false;
       }
       VoxelizerParams_<Scalar> params;

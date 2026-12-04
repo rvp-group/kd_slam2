@@ -59,7 +59,7 @@ scripts/kitti2standard.sh
 # then
 DATASET=$KD_SLAM_TEST/kitti/dataset \
 SEQUENCES="00 01 02 03 04 05 06 07 08 09 10" \
-SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_drive_kitti.conf \
+SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_drive_hdl-64.conf \
 scripts/kd_runme.sh slam_icp
 ```
 
@@ -67,7 +67,7 @@ VBR has two sensor types: OS1 (drive) and OS0 (handheld).
 The default config is drive; override for handheld sequences (diag, colosseo, pincio, spagna):
 
 ```bash
-SEQUENCES=spagna_train0 SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_handheld.conf scripts/kd_runme.sh slam_icp
+SEQUENCES=spagna_train0 SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_handheld_os0-1024.conf scripts/kd_runme.sh slam_icp
 ```
 
 See `scripts/kd_runme.sh` for the full variant and phase list.

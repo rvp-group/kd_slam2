@@ -32,7 +32,7 @@ struct ICP_CUDA_: public Base_ {
   using TreeBaseType      = typename Base::TreeBaseType;
   using KDTreeType          = TreeCUDA_<Tree_<NodeType>>;
   using WorkspaceType       = ICP_CUDAWorkspace_<Base_>;
-  using Base::moving_leaves_stats;
+  using Base::_moving_leaves_stats;
 
   static constexpr bool IsGPU=true;
   bool isGPU() const override {return IsGPU;}
@@ -44,6 +44,7 @@ struct ICP_CUDA_: public Base_ {
   void setFixed(const TreeBaseType& fixed) override;
 protected:
   void _buildQuadraticForm(bool disable_outliers=false) override;
+  void updateMovingLeavesStats() override;
   WorkspaceType* _workspace=0;
 };
 

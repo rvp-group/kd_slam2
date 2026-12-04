@@ -27,8 +27,8 @@ using AppTraits2D = AppTraits_<d2::NodeType>;
 using AppTraits3D = AppTraits_<d3::NodeType>;
 
 template <typename AppTraits>
-static int run(PropertyContainerManager& manager,
-               const std::string&        loader_name,
+static int run(const std::string&        proc_config,
+               const std::string&        prod_name,
                const std::string&        proc_name,
                bool                      a_gl,
                bool                      a_logger,
@@ -36,29 +36,18 @@ static int run(PropertyContainerManager& manager,
                ArgumentString& a_output_tum,
                ArgumentString& a_output_state,
                ArgumentString& a_output_map,
-               bool                      a_web) {
+               bool                      a_web,
+               ArgumentString& a_reader) {
   using namespace std;
   using ProcType        = typename AppTraits::ProcType;
   using LoaderType      = typename AppTraits::LoaderType;
   using FrameTree       = typename AppTraits::FrameTree;
   using StateWriterType = typename AppTraits::StateWriterType;
   using TUMWriterType   = typename AppTraits::TUMWriterType;
+  PropertyContainerManager manager;
+  manager.read(proc_config);
 
-  auto loader_ = manager.getByName(loader_name);
-  if (!loader_) {
-    cerr << "loader '" << loader_name << "' not found\n";
-    return 1;
-  }
-  auto loader = dynamic_pointer_cast<LoaderType>(loader_);
-  if (!loader) {
-    cerr << "wrong loader type: " << loader_->className() << "\n";
-    return 1;
-  }
-
-  if (a_input.isSet())
-    if (auto reader = loader->param_reader.value())
-      reader->param_bag_path.setValue(a_input.value());
-
+  // load the proc pipeline
   auto proc = manager.getByName<ProcType>(proc_name);
   if (!proc) {
     cerr << "proc '" << proc_name << "' not found or wrong type\n";
@@ -66,8 +55,34 @@ static int run(PropertyContainerManager& manager,
   }
   proc->syncParams();
 
+  // load the ingest layer (preprocessing)
+  auto producer = manager.getByName<LoaderType>(prod_name);
+  if (!producer) {
+    cerr << "producer '" << prod_name << "' not found or wrong type\n";
+    return 1;
+  }
+  
+  // load the reader, if specified
+  std::shared_ptr <MessageReader> reader;
+  if (a_reader.isSet()) {
+    manager.read(a_reader.value());
+    reader=manager.getByName<MessageReader>("reader");
+  } else {
+    reader = producer->param_reader.constValue();
+  }
+
+  if (! reader) {
+    cerr << "config does not have an ingest layer" << endl;
+    return 2;
+  }
+  producer->param_reader.setValue(reader);
+  
+  if (a_input.isSet()) {
+    reader->param_bag_path.setValue(a_input.value());
+  } 
+
   FrameQueueBounded queue(4);
-  loader->setFrameQueue(queue);
+  producer->setFrameQueue(queue);
 
   KDAppRunner_<AppTraits> runner;
   runner.on_map_save = [&]() {
@@ -108,7 +123,7 @@ static int run(PropertyContainerManager& manager,
     sinks.push_back(state_writer);
   }
 
-  runner.setup(proc, loader, sinks);
+  runner.setup(proc, producer, sinks);
 
   bool reset_requested=false;
   auto on_reset = [&]() {
@@ -153,16 +168,18 @@ static int run(PropertyContainerManager& manager,
 
   if (web_server)
     web_server->run();
-  loader->run();
-  runner.run(proc, loader, proc_loop);
+  producer->run();
+  runner.run(proc, producer, proc_loop);
   return 0;
 }
 
 int main(int argc, char** argv) {
-  setupMain(argc, argv);
+  srrgInit(argc, argv);
+  ConfigurableManager::initFactory(crawlForFile("dl.conf"));
+
   ParseCommandLine cmd(argv, banner);
   ArgumentString a_config      (&cmd, "c",    "config",          "pipeline config file",          "config.json");
-  ArgumentString a_loader      (&cmd, "L",    "loader",          "name of loader in config",      "loader");
+  ArgumentString a_prod         (&cmd, "L",    "pre"     ,        "name of producer in config",    "preproc");
   ArgumentString a_proc        (&cmd, "p",    "proc",            "name of processor in config",   "sink");
   ArgumentFlag   a_2d          (&cmd, "2",    "two-dim",         "use 2D pipeline");
   ArgumentFlag   a_gl          (&cmd, "g",    "gl",              "enable GL viewer");
@@ -172,17 +189,16 @@ int main(int argc, char** argv) {
   ArgumentString a_output_tum  (&cmd, "ot",   "output-tum",      "output TUM trajectory",         "");
   ArgumentString a_output_state(&cmd, "os",   "output-state",    "output state filename",         "");
   ArgumentString a_output_map  (&cmd, "om",   "output-map",      "output map filename",           "");
+  ArgumentString a_reader      (&cmd, "r",    "reader config",   "config file for the ingest layer, if not specified in producer via config", "");
   cmd.parse();
 
-  PropertyContainerManager manager;
   cmd.summary();
-  manager.read(a_config.value());
-
+  
   if (a_2d.isSet())
-    return run<AppTraits2D>(manager, a_loader.value(), a_proc.value(),
+    return run<AppTraits2D>(a_config.value(), a_prod.value(), a_proc.value(),
                             a_gl.isSet(), a_logger.isSet(),
-                            a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet());
-  return run<AppTraits3D>(manager, a_loader.value(), a_proc.value(),
+                            a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet(), a_reader);
+  return run<AppTraits3D>(a_config.value(), a_prod.value(), a_proc.value(),
                           a_gl.isSet(), a_logger.isSet(),
-                          a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet());
+                          a_input, a_output_tum, a_output_state, a_output_map, a_web.isSet(), a_reader);
 }

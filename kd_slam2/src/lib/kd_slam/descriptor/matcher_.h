@@ -35,18 +35,18 @@ namespace kd_slam {
       using Scalar         = typename DescriptorType::Scalar;
       using Params         = MatcherParams_<Scalar>;
 
-      PARAM(srrg2_core::PropertyFloat, max_distance,  "max descriptor distance",           std::numeric_limits<float>::max(), &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, max_distance,  "max descriptor distance",           6, &_params_changed);
       PARAM(srrg2_core::PropertyFloat, normal_weight, "normal direction weight",            0.f,                              &_params_changed);
       PARAM(srrg2_core::PropertyInt,   cmp,           "compare type (0=Euclidean, 1=MED)",  1,                                &_params_changed);
-      PARAM(srrg2_core::PropertyInt,   comp_size,     "descriptor comparison size (-1=all)", -1,                              &_params_changed);
+      PARAM(srrg2_core::PropertyInt,   comp_size,     "descriptor comparison size (-1=all)", 6,                              &_params_changed);
 
       void syncParams() const {
         if (!_params_changed)
           return;
-        params.max_distance  = param_max_distance.value();
-        params.normal_weight = param_normal_weight.value();
-        params.cmp           = static_cast<CompareType>(param_cmp.value());
-        params.comp_size     = param_comp_size.value();
+        params.max_distance  = param_max_distance.constValue();
+        params.normal_weight = param_normal_weight.constValue();
+        params.cmp           = static_cast<CompareType>(param_cmp.constValue());
+        params.comp_size     = param_comp_size.constValue();
         _params_changed = false;
       }
 

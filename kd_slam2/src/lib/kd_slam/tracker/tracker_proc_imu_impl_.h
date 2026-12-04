@@ -6,8 +6,8 @@ namespace kd_slam {
     template <typename Base_>
     typename TrackerProc_<Base_>::IsometryType
     TrackerProc_<Base_>::imuPredict() {
-      if (!param_imu_dump_file.value().empty() && !_imu_dump_file)
-        _imu_dump_file.reset(new std::ofstream(param_imu_dump_file.value()));
+      if (!param_imu_dump_file.constValue().empty() && !_imu_dump_file)
+        _imu_dump_file.reset(new std::ofstream(param_imu_dump_file.constValue()));
 
       if constexpr (NodeType::Dim == 3) {
         if (!_keyframe) {

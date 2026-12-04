@@ -21,10 +21,10 @@ namespace kd_slam {
 
   void __attribute__((constructor)) initializeTree2d()  {
     g_tree_toCompute2d = [](std::shared_ptr<TreePoint2f>& t, bool gpu) {
-      return Tree_toCompute_<TreePoint2f>(t, gpu);
+      return Tree_toCompute_CUDA_<TreePoint2f>(t, gpu);
     };
     g_tree_copyTo2d = [](TreePoint2f& dest, const TreePoint2f& src) {
-      Tree_copyTo_<TreePoint2f>(dest, src);
+      Tree_copyTo_CUDA_<TreePoint2f>(dest, src);
     };
   }
 

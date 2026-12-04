@@ -12,7 +12,7 @@ using namespace std;
 using namespace kd_net;
 
 void DeviceFile::open() {
-  const std::string& base_filename=param_base_filename.value();
+  const std::string& base_filename=param_base_filename.constValue();
   if (fd>=0)
     throw std::runtime_error("device file already opened");
   std::ifstream js(base_filename+".json");

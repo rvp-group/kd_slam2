@@ -9,7 +9,7 @@ namespace kd_devices {
   using namespace kd_slam::event;
 
   OusterMessageReader::OusterMessageReader() {
-    message_queue.reset(new MessageQueueBounded(param_capacity.value()));
+    message_queue.reset(new MessageQueueBounded(param_capacity.constValue()));
   }
 
   bool OusterMessageReader::isOpen() const {
@@ -29,10 +29,10 @@ namespace kd_devices {
   void OusterMessageReader::open() {
     if (_run_flag)
       return;
-    auto dev=param_device.value();
+    auto dev=param_device.constValue();
     if (!dev)
       throw std::runtime_error("OusterMessageReader ["+name()+"]: no device");
-    message_queue->capacity=param_capacity.value();
+    message_queue->capacity=param_capacity.constValue();
     message_queue->drop_when_full=dev->isLive();
 
     dev->on_config=[this, dev](JsonMapItem& config) {
@@ -103,7 +103,7 @@ namespace kd_devices {
 
   // spins the device until the end of the dump or close()
   void OusterMessageReader::_run() {
-    param_device.value()->spin(1000);
+    param_device.constValue()->spin(1000);
     message_queue->push(nullptr);
     message_queue->setDone();
   }
@@ -111,7 +111,7 @@ namespace kd_devices {
   void OusterMessageReader::close() {
     if (!_run_flag)
       return;
-    auto dev=param_device.value();
+    auto dev=param_device.constValue();
     dev->stop();
     // a replay may be blocked on a full queue: drain up to the end marker
     std::shared_ptr<MessageBase> m;

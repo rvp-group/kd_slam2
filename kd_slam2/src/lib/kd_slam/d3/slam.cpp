@@ -20,19 +20,32 @@
 #include "kd_slam/motion_model/hybrid_cvgyro_motion_model_.h"
 #include "kd_slam/motion_model/odometry_motion_model_.h"
 #include "kd_slam/motion_model/ga_motion_model_.h"
+#include "kd_slam/mop/mop_voxel_.h"
+#include "kd_slam/mop/mop_projective_.h"
 
 using namespace std;
 
 namespace kd_slam{
   using namespace srrg2_solver;
+
   namespace map {
     template struct MapOwner_<kd_slam::d3::NodeType>;
   }
+  
   namespace slam {
     template struct BundlerProc_<kd_slam::map::MapOwner_<kd_slam::d3::NodeType>>;
     template struct SLAMProc_<OptimizerProc_<TrackerProc_<kd_slam::map::MapOwner_<kd_slam::d3::NodeType>>>>;
   }
 
+  namespace mop {
+    // instantiated in mop.cpp
+    extern template struct MopBase_<kd_slam::NodePoint3f>;
+    extern template struct MopVoxel_<kd_slam::NodePoint3f>;
+    extern template struct MopProjective_<kd_slam::NodePoint3f>;
+  }
+
+  using MopVoxel3D             = mop::MopVoxel_<kd_slam::NodePoint3f>;
+  using MopProjective3D        = mop::MopProjective_<kd_slam::NodePoint3f>;
   using MultiViewICPFactor3D   = map::MultiViewICPFactor_<d3::NodeType>;
   using MultiViewCTICPFactor3D = map::MultiViewCTICPFactor_<d3::NodeType>;
   using VelocityPriorFactor3D  = slam::SLAM3D::SolverVelocityPriorFactor;
@@ -51,6 +64,8 @@ namespace kd_slam{
     variables_and_factors_3d_registerTypes();
 
     BOSS_REGISTER_CLASS(SLAM3D);
+    BOSS_REGISTER_CLASS(MopVoxel3D);
+    BOSS_REGISTER_CLASS(MopProjective3D);
     BOSS_REGISTER_CLASS(Bundler3D);
     BOSS_REGISTER_CLASS(MultiViewICPFactor3D);
     BOSS_REGISTER_CLASS(MultiViewCTICPFactor3D);

@@ -47,9 +47,9 @@ namespace kd_slam {
 
       void doPredict(const Frame& frame) override {
         BaseType::doPredict(frame);
-        _integrator.sigma_nominal = double(param_sigma_nominal.value());
-        _integrator.sigma_t = double(param_sigma_t.value());
-        _integrator.sigma_r = double(param_sigma_r.value());
+        _integrator.sigma_nominal = double(param_sigma_nominal.constValue());
+        _integrator.sigma_t = double(param_sigma_t.constValue());
+        _integrator.sigma_r = double(param_sigma_r.constValue());
         for (const auto& [ts, odom] : frame.odometries)
           _integrator.onOdometry(odom);
       }
@@ -67,9 +67,9 @@ namespace kd_slam {
       void reset() override {
         BaseType::reset();
         _pose_prior_ref_in_kf = IsometryType::Identity();
-        _integrator.sigma_nominal = double(param_sigma_nominal.value());
-        _integrator.sigma_t = double(param_sigma_t.value());
-        _integrator.sigma_r = double(param_sigma_r.value());
+        _integrator.sigma_nominal = double(param_sigma_nominal.constValue());
+        _integrator.sigma_t = double(param_sigma_t.constValue());
+        _integrator.sigma_r = double(param_sigma_r.constValue());
         _integrator.reset();
       }
 

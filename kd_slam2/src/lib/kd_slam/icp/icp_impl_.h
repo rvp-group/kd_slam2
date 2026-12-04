@@ -18,10 +18,12 @@ namespace kd_slam {
       _cache.Xf=fixed_state.X;
       _cache.iXf=_cache.Xf.inverse();
       _cache.Xmf=_cache.iXf*_cache.Xm;
+      this->_moving_leaves_stats_updated=false;
     }
 
     template <typename Traits_>
     void ICP_<Traits_>::buildQuadraticForm(bool disable_outliers) {
+      this->_moving_leaves_stats_updated=false;
       updateCache();
       _buildQuadraticForm(disable_outliers);
       this->stats.num_fixed_leaves = this->_fixed->_num_leaves;
@@ -112,8 +114,14 @@ namespace kd_slam {
         const auto& aux=fixed_nodes_ptr[aux_idx];
         aux_idx = aux.whichSide(p_mif) ? aux._idx_left : aux._idx_right;
       }
-      if (aux_idx<0) { dest.stats[tid].num_bad=1; return; }
-      
+
+      if (aux_idx<0) {
+        dest.stats[tid].num_bad=1;
+        return;
+      }
+      //write the match
+      dest.stats[tid].fixed_match_idx=aux_idx;
+
       const auto& pf=fixed_nodes_ptr[aux_idx]._mean;
       const auto& nf=fixed_nodes_ptr[aux_idx]._direction;
 

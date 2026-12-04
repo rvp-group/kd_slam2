@@ -13,7 +13,7 @@ static const std::string static_page_body=R"HTML(
 <pre id=log style="height:70vh; overflow-y:auto; border:1px solid #888"></pre>
 <script>
 const HUD_KINDS = [['frame','Frame'], ['odom','Odometry'], ['vel_pred','Velocity pred'], ['vel_corr','Velocity corr'], ['tree','Tree'],
-                   ['proc','Processed'], ['other','Other']];
+                   ['proc','Processed'], ['mop','Mop'], ['other','Other']];
 const huds = document.getElementById('huds');
 const log  = document.getElementById('log');
 const es   = new EventSource('/events');

@@ -19,13 +19,18 @@ Use `-h` to list command line parameters.
 
 ## Dynamic Loading
 The system operates with dynamic loading of objects listed in a `dl.conf`. The tools crawl
-from the current folder to /, looking for this file. 
-`kd_slam_setup.bash` installs a copy in your home, if not present.
- To use the ROS layer (reading/writing rosbags), `dl.conf` must list
- `kd_slam2_ros/lib/libkd_io_rosbag.so`. If your `~/dl.conf` predates v2.4, add that
- entry or delete the file and source the setup script again.
- Squeezed sequences (`.boss`) and live runs need `kd_devices/lib/libkd_io_ouster.so`; if your
- `~/dl.conf` predates v2.5, delete it and source the setup script again.
+from the current folder to /, looking for this file.
+`kd_slam_setup.bash` installs a copy in your home, if not present; it is found only when you run
+from a folder under your home. Elsewhere, put a `dl.conf` in that folder or above.
+
+- the ROS layer (reading/writing rosbags) is `kd_slam2_ros/lib/libkd_io_rosbag.so`
+- squeezed sequences (`.boss`) and live runs need `kd_devices/lib/libkd_io_ouster.so`
+- the CUDA layer is loaded from `dl.conf` too: `kd_slam2/lib/libkd_slam_cuda_init.so` first,
+  then the `*_cuda.so` modules (any other CUDA module goes after `cuda_init`)
+
+A library that is not found is skipped with a warning: the same `dl.conf` serves CPU/CUDA and
+ROS/no-ROS builds, and on those builds the warnings are expected.
+If your `~/dl.conf` predates this release, delete it and source the setup script again.
 
 ## Config visualizer
 
@@ -40,7 +45,7 @@ it and can be opened and modified from it.
 After sourcing the setup script, launch it with:
 
 ```bash
-confviz -c $KD_SLAM_CONFIGS/kd_slam_icp_drive.conf
+confviz -c $KD_SLAM_CONFIGS/kd_slam_icp_drive_os1-64.conf
 ```
 
 ## Viewer

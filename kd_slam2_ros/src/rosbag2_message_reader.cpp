@@ -284,8 +284,8 @@ Rosbag2MessageReader::typeHandlers() {
 // ---------------------------------------------------------------------------
 
 void Rosbag2MessageReader::open() {
-  const auto& path   = param_bag_path.value();
-  const auto& topics = param_topics.value();
+  const auto& path   = param_bag_path.constValue();
+  const auto& topics = param_topics.constValue();
 
   rosbag2_storage::StorageOptions storage_options;
   storage_options.uri = path;
@@ -315,7 +315,7 @@ void Rosbag2MessageReader::open() {
       continue;
     }
     _handlers[topic_name] = it->second;
-    if (param_raw_clouds.value() && type_name == "sensor_msgs/msg/PointCloud2")
+    if (param_raw_clouds.constValue() && type_name == "sensor_msgs/msg/PointCloud2")
       _handlers[topic_name] = pc2ToRaw;
     filter_topics.push_back(topic_name);
   }

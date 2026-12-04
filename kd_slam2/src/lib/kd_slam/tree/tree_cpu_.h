@@ -28,7 +28,6 @@ namespace kd_slam {
     using IsometryType = typename KDTreeBase::IsometryType;
     using PointsVectorType=std::vector<PointType>;
     using NodesVectorType=std::vector<NodeType>;
-    PointsVectorType* _points_storage = nullptr;
     NodesVectorType _nodes_storage;
     std::vector<size_t> _leaves_indices_storage;
     static constexpr bool IsGPU=false;
@@ -46,7 +45,7 @@ namespace kd_slam {
     using KDTreeBase::root_mean;
     using KDTreeBase::root_eigenvectors;
   
-    TreeCPU_() : _points_storage(nullptr) {}
+    TreeCPU_() {}
 
     TreeCPU_(const TreeCPU_<KDTreeBase>& other);
 
@@ -60,12 +59,11 @@ namespace kd_slam {
     /**constructs a tree from an array of points based on the policy*/
     template <typename PolicyType_>
     TreeCPU_(PointsVectorType& points,
-             const PolicyType_& policy):
-      _points_storage(&points){
+             const PolicyType_& policy){
       using namespace std;
-      _points_ptr=&(*_points_storage)[0];
-      _num_points=_points_storage->size();
-      _nodes_storage.resize(2*_points_storage->size()); //HACK
+      _points_ptr=points.data();
+      _num_points=points.size();
+      _nodes_storage.resize(2*points.size()); //HACK
       _nodes_ptr=&_nodes_storage[0];
 
       std::atomic<int> idx=0;
@@ -187,6 +185,8 @@ namespace kd_slam {
       _nodes_ptr=_nodes_storage.data();
       return perm.size();
     }
+
+    void getNormals(std::vector<VectorType>& normals) const override;
 
   public:
     void applyVelocitiesInPlace(const VelocityVectorType& v, bool skip_leaves = false) override;

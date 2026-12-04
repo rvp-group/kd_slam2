@@ -31,7 +31,7 @@ namespace kd_slam {
           fr->solver_velocity->setStatus(srrg2_solver::VariableBase::Fixed);
         if constexpr (MapType::HasGravity) {
           if (fr->solver_gravity_factor)
-            fr->solver_gravity_factor->setEnabled(param_use_gravity.value());
+            fr->solver_gravity_factor->setEnabled(param_use_gravity.constValue());
         }
       }
 

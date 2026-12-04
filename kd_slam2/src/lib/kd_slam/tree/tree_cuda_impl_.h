@@ -217,7 +217,7 @@ namespace kd_slam {
   void Tree_CPUfromCPU_(TreeCPU_<KDTreeBase_>& dest, const TreeCPU_<KDTreeBase_>&src);
   
   template<typename KDTreeBase_>
-  void Tree_copyTo_(KDTreeBase_& dest_, const KDTreeBase_& src_) {
+  void Tree_copyTo_CUDA_(KDTreeBase_& dest_, const KDTreeBase_& src_) {
     using namespace kd_slam::cuda;
     if(dest_.isGPU()&&src_.isGPU()) {
       TreeCUDA_<KDTreeBase_>& dest=reinterpret_cast<TreeCUDA_<KDTreeBase_>&>(dest_);
@@ -248,7 +248,7 @@ namespace kd_slam {
 
   
   template <typename KDTreeBase_>
-  std::shared_ptr<KDTreeBase_> Tree_toCompute_(std::shared_ptr<KDTreeBase_>& src,
+  std::shared_ptr<KDTreeBase_> Tree_toCompute_CUDA_(std::shared_ptr<KDTreeBase_>& src,
                                                bool is_gpu) {
     if (! src)
       return nullptr;

@@ -22,6 +22,15 @@ namespace kd_slam {
       dispatcher->registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
         auto vpoints    = _toVec3f(ev->vpoints);
         auto cloud=std::make_shared<DrawableKDCloud>(Eigen::Isometry3f::Identity(), vpoints);
+        if(ev->reason == FrameAddedMop) {
+          auto it=_frames.find(ev->count);
+          if (it!=_frames.end() && it->second) {
+            cloud->pose_in_world=it->second->pose_in_world;
+          }
+          //cerr << "no keyframe" << ev->count << endl;
+          _frames[ev->count]=cloud;
+          return;
+        }
         if(_current_cloud && ev->kf_ref<0) {
           //cerr << "no keyframe" << ev->count << endl;
           _frames[ev->count]=cloud;

@@ -261,3 +261,22 @@ Trajectory Trajectory::clipRange(double ts_start, double ts_end) const {
   out.sync();
   return out;
 }
+
+
+Trajectory Trajectory::subsample(float step) const {
+  Trajectory dst;
+  const auto& src=(*this);
+  for (const auto& s: src) {
+    if (dst.empty()) {
+      dst[s.first]=s.second;
+      continue;
+    }
+    auto& prev=*dst.rbegin();
+    auto ts=s.first;
+    auto pose=s.second;
+    auto delta=prev.second.inverse()*s.second;
+    if (delta.translation().squaredNorm()>step*step)
+      dst[ts]=pose;
+  }
+  return dst;
+}

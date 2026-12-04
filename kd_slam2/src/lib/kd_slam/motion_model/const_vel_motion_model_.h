@@ -27,7 +27,7 @@ namespace kd_slam{
       void doUpdate(const IsometryType& delta,
                             const PoseHessianType& sigma=PoseHessianType::Zero()) override {
         Base::doUpdate(delta, sigma);
-        float alpha=param_motion_model_alpha.value();
+        float alpha=param_motion_model_alpha.constValue();
         VelocityVectorType dv=TrackerType::GeometryTraits::logmap(delta);
         _T_delta_log=alpha*_T_delta_log+(1.-alpha)*dv;
       }

@@ -57,7 +57,6 @@ namespace kd_io {
     using TreeType = TreeCPU_< TreeBase >;
     TreeType tree;
     bool read(std::istream& is) override {
-      tree._points_storage=nullptr; // points not owned
       tree._nodes_storage.clear();
       tree._leaves_indices_storage.clear();
       tree._points_ptr=0;

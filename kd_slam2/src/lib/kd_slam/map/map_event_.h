@@ -16,7 +16,7 @@ namespace kd_slam {
     // The key of a frame its the cloud count, that always increases
     // subsequent FrameAdded to the same key cause the overwrite of the data
     // and the reparenting to  the kf_ref  if > -1
-    enum FrameAddedReason {FrameAddedPlaceholder, FrameAddedCloud, FrameAddedDeskew, FrameAddedReplay};
+    enum FrameAddedReason {FrameAddedPlaceholder, FrameAddedCloud, FrameAddedDeskew, FrameAddedReplay,FrameAddedMop};
     template <typename NodeType_>
     struct EventFrameAdded_: public EventBase {
       using NodeType     = NodeType_;
@@ -121,6 +121,7 @@ namespace kd_slam {
                      const IsometryType& pose_global_,
                      const ICPStats& stats_,
                      const Scalar coverage_,
+                     const Scalar overlap_,
                      const std::vector<ICPStats>& moving_stats_=std::vector<ICPStats>()):
         EventBase(ts_),
         kf_ref(kf_ref_),
@@ -129,6 +130,7 @@ namespace kd_slam {
         pose_global(pose_global_),
         stats(stats_),
         coverage(coverage_),
+        overlap(overlap_),
         moving_stats(moving_stats_){}
 
       int kf_ref=-1;
@@ -137,6 +139,7 @@ namespace kd_slam {
       IsometryType pose_global;
       ICPStats stats;
       Scalar   coverage;
+      Scalar   overlap;
  
       std::vector<ICPStats> moving_stats;
       void print(std::ostream& os) const override {
@@ -146,6 +149,7 @@ namespace kd_slam {
            << " PiW: " << pose_global.translation().transpose()
            << " inl: " << stats.inlierRatio()
            << " cvr: " << coverage
+           << " ovp: " << overlap
            << " chik: " << stats.chi2_kernelized;
 
       }
@@ -187,7 +191,8 @@ namespace kd_slam {
       double       t_rel   = 0;
       double       t_opt   = 0;
       double       pending_chi = 0;
-      EventFrameProcessed(KDStatus st, double ta, double tp, double tl, double tr, double to=0, double pchi=0, double ts_=0):
+      size_t       n_voxels = 0;
+      EventFrameProcessed(KDStatus st, double ta, double tp, double tl, double tr, double to=0, double pchi=0, double ts_=0, size_t nvox=0):
         EventBase(ts_),
         status(st),
         t_align(ta),
@@ -195,7 +200,8 @@ namespace kd_slam {
         t_loop(tl),
         t_rel(tr),
         t_opt(to),
-        pending_chi(pchi){}
+        pending_chi(pchi),
+        n_voxels(nvox){}
 
       void print(std::ostream& os) const override {
         using namespace std;
@@ -206,7 +212,8 @@ namespace kd_slam {
            << " tl: " << t_loop
            << " tr: " << t_rel
            << " to: " << t_opt
-           << " pchi: " << pending_chi;
+           << " pchi: " << pending_chi
+           << " nvox: " << n_voxels;
       }
     };
 
@@ -294,6 +301,7 @@ namespace kd_slam {
 
     struct EventRelocalize: public EventBase {
       std::vector<int> local_map_refs;
+      std::vector<LoopMatch> matches; // one per candidate that passed the spatial gate
       EventRelocalize(double ts_):
         EventBase(ts_)
       {}
@@ -328,6 +336,53 @@ namespace kd_slam {
            << " tl:" << setprecision(1) << t_read
            << " tv:" << t_vox
            << " tt:" << t_tree;
+      }
+    };
+
+    struct EventMop: public EventBase{
+      double       t_proj_cloud = 0;
+      double       t_proj_map  = 0;
+      double       t_mop = 0;
+      double       t_polish = 0;
+      size_t       n_added=0;
+      size_t       n_merged=0;
+      size_t       n_replaced=0;
+      size_t       n_map=0;
+      size_t       n_true_replaced=0;
+      EventMop(double t_proj_cloud_=0,
+               double t_proj_map_=0,
+               double t_mop_=0,
+               double t_polish_=0,
+               size_t n_added_=0,
+               size_t n_merged_=0,
+               size_t n_replaced_=0,
+               size_t n_map_=0,
+               size_t n_true_repl_=0,
+               double ts_=0):
+        EventBase(ts_),
+        t_proj_cloud(t_proj_cloud_),
+        t_proj_map(t_proj_map_),
+        t_mop(t_mop_),
+        t_polish(t_polish_),
+        n_added(n_added_),
+        n_merged(n_merged_),
+        n_replaced(n_replaced_),
+        n_map(n_map_),
+        n_true_replaced(n_true_repl_){
+      }
+
+      void print(std::ostream& os) const override {
+        using namespace std;
+        os << "[MOP] | ts:" << fixed << setprecision(3) << this->ts
+           << " tpc:" << setprecision(1) << t_proj_cloud
+           << " tpm:" << t_proj_map
+           << " tmop:" << t_mop
+           << " tpol:" << t_polish
+           << " nadd:" << n_added
+           << " nmer:" << n_merged
+           << " nrpl:" << n_replaced
+           << " nmap:" << n_map
+           << " nrep2:" << n_true_replaced;
       }
     };
 

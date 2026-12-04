@@ -10,17 +10,24 @@ namespace kd_slam {
     void SLAMProc_<T_>::addFrame(const FrameTreePtr& src_) {
       using namespace std;
       syncParams();
+      auto mop=param_mop.constValue();
+      if (mop) {
+        if (mop->event_sinks.empty() && ! this->event_sinks.empty())
+          mop->event_sinks=this->event_sinks;
+      }
 
       BaseType::addFrame(src_);
 
       if (! _keyframe) {
         addKeyframe();
+        onKeyframeChanged(nullptr);
+        onCloudAdded(IsometryType::Identity());
         propagateCovarianceAndDistance();
         return;
       }
 
       auto previous_kf = _keyframe;
-
+     
       auto t0 = utils::getNow();
       PGOFactorPtr f_loop = seekLoops();
       double t_loop = utils::getDurationMs(t0);
@@ -37,7 +44,8 @@ namespace kd_slam {
                                                  _pose_in_kf,
                                                  _floating_frame->pose_in_world,
                                                   f_loop->stats,
-                                                  f_loop->coverage));
+                                                  f_loop->coverage,
+                                                  f_loop->stats.overlap()));
       } else {
         if (shouldSwitchKeyframe(_pose_in_kf, _odom_aligner->stats)) {
           Scalar reloc_backup=_slam_params.relocalize_thresholds.slack;
@@ -46,12 +54,17 @@ namespace kd_slam {
           bool relocalize_ok = relocalize();
           _slam_params.relocalize_thresholds.slack=reloc_backup;
           t_rel = utils::getDurationMs(t0);
-          if (relocalize_ok)
+          if (relocalize_ok) 
             _status = Relocalized;
-          if (!relocalize_ok)
+          else
             addKeyframe();
         }
       }
+      if (previous_kf!=_keyframe) {
+        onKeyframeChanged(previous_kf);
+      }
+      onCloudAdded(_pose_in_kf);
+
       double t_opt = 0;
       Scalar pchi = _pending_chi2;
       if (_solver && _need_optimize) {
@@ -73,7 +86,13 @@ namespace kd_slam {
         t_prop=utils::getDurationMs(t0);
       }
 
-      pushEvent(std::make_shared<EventFrameProcessed>(_status, _t_align, t_prop, t_loop, t_rel, t_opt, pchi, _floating_frame->ts));
+      if (! mop &&_floating_frame->points) {
+        _floating_frame->points.reset(); 
+        _floating_frame->normals.reset();
+      }
+
+      pushEvent(std::make_shared<EventFrameProcessed>(_status, _t_align, t_prop, t_loop, t_rel, t_opt, pchi, _floating_frame->ts, n_voxels_total));
+
     }
 
     template <typename T_>
@@ -129,7 +148,7 @@ namespace kd_slam {
             }
           }
           srrg2_solver::VariableVector3* g_ptr=_map->solver_gravity;
-          if (param_use_gravity.value() && !_keyframe->gravity.isZero()){
+          if (param_use_gravity.constValue() && !_keyframe->gravity.isZero()){
             //cerr << "Added gravity prior: " << _keyframe->gravity.transpose() << endl;
             auto f= std::make_shared<map::GravityFactor>();
             f->setMeasurement(_keyframe->gravity);
@@ -142,6 +161,7 @@ namespace kd_slam {
             }
             f->compute(true,true);
             _pending_chi2+=f->stats().chi;
+            cerr << "gravity" << endl;
           }
         }
       }

@@ -5,8 +5,8 @@ void BossMessageWriter::open() {
   if (serializer)
     serializer.reset();
   serializer.reset(new Serializer);
-  serializer->setFilePath(param_out_path.value());
-  serializer->setBinaryPath(param_out_path.value()+".d/<classname>.<nameAttribute>.<id>.<ext>");
+  serializer->setFilePath(param_out_path.constValue());
+  serializer->setBinaryPath(param_out_path.constValue()+".d/<classname>.<nameAttribute>.<id>.<ext>");
 }
 void BossMessageWriter::write(const std::string& topic, uint64_t ts_ns,  MessageBase& msg) {
   if (! serializer.get())

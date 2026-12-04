@@ -12,9 +12,17 @@ namespace kd_slam {
     void FrameGraph::clear() {
       _frame_to_factor.clear();
       _frames.clear();
+      for(auto& f: _factors){
+        if (f)
+          f->_id=0;
+      }
       _factors.clear();
     }
     void FrameGraph::addFactor(FactorBasePtr factor) {
+      if (factor->_id!=-1) {
+        cerr << "from_Ref: " << factor->from_ref << " to_ref: "<< factor->to_ref << endl;
+        throw std::runtime_error("FrameGraph| inserting a factor not detached");
+      }
       if (factor->from_ref==factor->to_ref) {
         cerr << "from_Ref: " << factor->from_ref << " to_ref: "<< factor->to_ref << endl;
         throw std::runtime_error("FrameGraph| addFactor, from==to");
@@ -31,16 +39,19 @@ namespace kd_slam {
       auto it = _factors.find(factor);
       if (it!=_factors.end())
         throw std::runtime_error("FrameGraph| addFactor, factor in graph");
+      factor->_id=_max_factor_id;
+      ++_max_factor_id;
       _factors.insert(factor);
       _frame_to_factor[factor->from_ref].insert(factor);
       _frame_to_factor[factor->to_ref].insert(factor);
     }
-
+    
     void FrameGraph::removeFactor(FactorBasePtr factor) {
       auto it=_factors.find(factor);
       if (it==_factors.end())
         throw std::runtime_error("no factor");
       _factors.erase(factor);
+      factor->_id=-1;
       _frame_to_factor[factor->from_ref].erase(factor);
       _frame_to_factor[factor->to_ref].erase(factor);
     }

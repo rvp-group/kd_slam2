@@ -10,6 +10,8 @@ namespace kd_slam {
       bool is_enabled = true;
       bool is_valid = true;
       bool force_valid  = false;
+      float trans_lambda_min = 0;
+      int _id=-1;
     };
     using FactorBasePtr=std::shared_ptr<FactorBase>;
   }

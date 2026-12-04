@@ -16,9 +16,11 @@ const char* banner[] = {
 };
 
 int main(int argc, char** argv) {
-  kd_slam::setupMain(argc, argv);
   using namespace std;
-  using namespace kd_slam::cuda;
+
+  srrgInit(argc, argv);
+  ConfigurableManager::initFactory(crawlForFile("dl.conf"));
+
   srrg2_core::ParseCommandLine cmd(argv, banner);
   srrg2_core::ArgumentString a_config(&cmd, "c",  "config",       "pipeline config file",                                "config.json");
   srrg2_core::ArgumentString a_input (&cmd, "i",  "input",        "name of input bag or mcap file",                      "");

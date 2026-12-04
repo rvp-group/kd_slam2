@@ -17,7 +17,7 @@ void BossMessageReader::open() {
   if (deserializer)
     deserializer.reset();
   deserializer.reset(new Deserializer);
-  deserializer->setFilePath(param_bag_path.value());
+  deserializer->setFilePath(param_bag_path.constValue());
   end_reached=false;
   std::sort(param_topics.value().begin(), param_topics.value().end());
 }
@@ -40,8 +40,8 @@ std::shared_ptr<MessageBase> BossMessageReader::readOne() {
       break;
     auto msg_o=std::dynamic_pointer_cast<MessageBase>(o);
     if (msg_o) {
-      if (std::binary_search(param_topics.value().begin(),
-                             param_topics.value().end(),
+      if (std::binary_search(param_topics.constValue().begin(),
+                             param_topics.constValue().end(),
                              msg_o->topic) ) {
         return msg_o;
       }

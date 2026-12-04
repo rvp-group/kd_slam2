@@ -34,7 +34,7 @@ namespace kd_slam {
 
       size_t _capacity      = 0;
       size_t _capacity_dual = 0;
-
+      
       Reduce_<StatsType,    2, CTICP_BaseType_::Traits::StatsReduceMaxThreadsPerBlock>    _stats_adder;
       Reduce_<DiagPoseType, 2, CTICP_BaseType_::Traits::DiagPoseReduceMaxThreadsPerBlock> _diag_pose_adder;
       Reduce_<DiagVelType,  2, CTICP_BaseType_::Traits::DiagVelReduceMaxThreadsPerBlock>  _diag_vel_adder;
@@ -124,7 +124,7 @@ namespace kd_slam {
       }
       this->_moving = &moving;
       _workspace->resize(moving._num_leaves);
-      moving_leaves_stats.resize(moving._num_leaves);
+      _moving_leaves_stats.resize(moving._num_leaves);
     }
 
     template <typename CTICP_BaseType_>
@@ -175,7 +175,6 @@ namespace kd_slam {
       const int n_blocks  = (n + n_threads - 1) / n_threads;
       const KDTreeType* fixed=reinterpret_cast<const KDTreeType*>(this->_fixed);
       const KDTreeType* moving=reinterpret_cast<const KDTreeType*>(this->_moving);
-
       CTICP_kernel<CTICP_BaseType_><<<n_blocks, n_threads>>>(
                                                              _workspace->makeView(),
                                                              fixed->_nodes_ptr,
@@ -199,10 +198,12 @@ namespace kd_slam {
 
       _workspace->_diag_vel_adder.template reduceDeferred<OpSum<DiagVelType>>(_workspace->_diag_vel, n);
       _workspace->_cross_adder.template reduceDeferred<OpSum<CrossType>>(_workspace->_cross, n);
+      
       //CUDA_CHECK(cudaDeviceSynchronize());
       //CUDA_CHECK(cudaGetLastError());
 
       this-> stats = _workspace->_stats_adder.getDeferredResult();
+
       auto diag_pose = _workspace->_diag_pose_adder.getDeferredResult();
       auto diag_vel  = _workspace->_diag_vel_adder.getDeferredResult();
       auto cross     = _workspace->_cross_adder.getDeferredResult();
@@ -221,12 +222,6 @@ namespace kd_slam {
       this->H.template block<VDim, VDim>(PDim, PDim) = H_vel;
       this->b.template head<PDim>() = b_pose;
       this->b.template tail<VDim>() = b_vel;
-      using StatsType    = typename CTICP_BaseType_::StatsType;
-      CUDA_CHECK(cudaMemcpy(&moving_leaves_stats[0],
-                            _workspace->_stats,
-                            sizeof(StatsType)*this->_moving->_num_leaves,
-                            cudaMemcpyDeviceToHost));
-
     }
 
     // ---- Dual Jacobian kernel --------------------------------------------------
@@ -320,12 +315,6 @@ namespace kd_slam {
       diag_vel_B.unpack(this->H_dual_vel_B, this->b_dual_vel_B);
       cross_pose_vel_B.unpack(this->H_dual_cross_pose_vel_B);
       cross_vel_AB.unpack(this->H_dual_cross_vel_AB);
-      using StatsType    = typename CTICP_BaseType_::StatsType;
-      CUDA_CHECK(cudaMemcpy(&moving_leaves_stats[0],
-                            _workspace->_stats,
-                            sizeof(StatsType)*this->_moving->_num_leaves,
-                            cudaMemcpyDeviceToHost));
-
     }
 
     template <typename CTICP_BaseType_>
@@ -334,6 +323,14 @@ namespace kd_slam {
       target.applyVelocitiesInPlace(s.velocities, skip_leaves);
     }
 
+    template <typename CTICP_BaseType_>
+    void CTICP_CUDA_<CTICP_BaseType_>::updateMovingLeavesStats() {
+      using StatsType    = typename CTICP_BaseType_::StatsType;
+      CUDA_CHECK(cudaMemcpy(&_moving_leaves_stats[0],
+                            _workspace->_stats,
+                            sizeof(StatsType)*this->_moving->_num_leaves,
+                            cudaMemcpyDeviceToHost));
+    }
 
   }
 } // namespace kd_slam::cticp

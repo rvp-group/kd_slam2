@@ -20,15 +20,20 @@ namespace kd_slam {
       StatsType*    _stats     = nullptr;
       DiagPoseType* _diag_pose = nullptr;
       size_t _capacity = 0;
-
+      
       Reduce_<StatsType,    2, ICP_BaseType_::Traits::StatsReduceMaxThreadsPerBlock>    _stats_adder;
       Reduce_<DiagPoseType, 2, ICP_BaseType_::Traits::DiagPoseReduceMaxThreadsPerBlock> _diag_pose_adder;
-
-      DestView makeView() { return DestView{_stats, _diag_pose}; }
+      
+      DestView makeView() {
+        return DestView{_stats, _diag_pose};
+      }
 
       void resize(int n) {
         if (n > (int)_capacity) {
-          if (_stats) { CUDA_CHECK(cudaFree(_stats)); CUDA_CHECK(cudaFree(_diag_pose)); }
+          if (_stats) {
+            CUDA_CHECK(cudaFree(_stats));
+            CUDA_CHECK(cudaFree(_diag_pose));
+          }
           _capacity = 2*n;
           CUDA_CHECK(cudaMalloc((void**)&_stats,     sizeof(StatsType)    * _capacity));
           CUDA_CHECK(cudaMalloc((void**)&_diag_pose, sizeof(DiagPoseType) * _capacity));
@@ -36,9 +41,11 @@ namespace kd_slam {
           _diag_pose_adder.init(_capacity);
         }
       }
-
       ~ICP_CUDAWorkspace_() {
-        if (_stats) { CUDA_CHECK(cudaFree(_stats)); CUDA_CHECK(cudaFree(_diag_pose)); }
+        if (_stats) {
+          CUDA_CHECK(cudaFree(_stats));
+          CUDA_CHECK(cudaFree(_diag_pose));
+        }
       }
     };
 
@@ -57,7 +64,7 @@ namespace kd_slam {
     void ICP_CUDA_<ICP_BaseType_>::setMoving(const TreeBaseType& moving) {
       this->_moving = &moving;
       _workspace->resize(moving._num_leaves);
-      moving_leaves_stats.resize(moving._num_leaves);
+      _moving_leaves_stats.resize(moving._num_leaves);
     }
 
     template <typename ICP_BaseType_>
@@ -102,7 +109,6 @@ namespace kd_slam {
       const int n_blocks  = (n + n_threads - 1) / n_threads;
       const KDTreeType* fixed=reinterpret_cast<const KDTreeType*>(this->_fixed);
       const KDTreeType* moving=reinterpret_cast<const KDTreeType*>(this->_moving);
-  
       ICP_kernel<ICP_BaseType_><<<n_blocks, n_threads>>>(
                                                          _workspace->makeView(),
                                                          fixed->_nodes_ptr,
@@ -127,10 +133,14 @@ namespace kd_slam {
 
       auto diag_pose = _workspace->_diag_pose_adder.getDeferredResult();
       this->stats=_workspace->_stats_adder.getDeferredResult();
-  
+      
       diag_pose.unpack(this->H, this->b);
+    }
+
+    template <typename ICP_BaseType_>
+    void ICP_CUDA_<ICP_BaseType_>::updateMovingLeavesStats() {
       using StatsType    = typename ICP_BaseType_::StatsType;
-      CUDA_CHECK(cudaMemcpy(&moving_leaves_stats[0],
+      CUDA_CHECK(cudaMemcpy(&_moving_leaves_stats[0],
                             _workspace->_stats,
                             sizeof(StatsType)*this->_moving->_num_leaves,
                             cudaMemcpyDeviceToHost));

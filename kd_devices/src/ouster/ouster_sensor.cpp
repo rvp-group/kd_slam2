@@ -97,10 +97,10 @@ static bool isConfigured(JsonItemBase& meta, const std::string& dest, const std:
 void OusterSensor::open() {
   if (_lidar_fd>=0)
     throw std::runtime_error("ouster already opened");
-  const std::string& host=param_host.value();
-  uint16_t http_port=param_http_port.value();
-  const std::string& udp_dest=param_udp_dest.value();
-  const std::string& lidar_mode=param_lidar_mode.value();
+  const std::string& host=param_host.constValue();
+  uint16_t http_port=param_http_port.constValue();
+  const std::string& udp_dest=param_udp_dest.constValue();
+  const std::string& lidar_mode=param_lidar_mode.constValue();
   std::string dest=udp_dest.empty() ? localAddressTo(host) : udp_dest;
   auto meta=getMetadata(host, http_port);
   if (!isConfigured(*meta, dest, lidar_mode)) {

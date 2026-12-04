@@ -4,10 +4,100 @@
 static const std::vector<float> PERCENTAGES = {0.01, 0.02, 0.03, 0.05, 0.08, 0.13, 0.21, 0.34, 0.55};
 static const std::vector<float> LOCAL_CHUNKS = {5.};
 
+
+enum RelExtractType  {RelOdometry, RelLoop, RelAll};
+RelationMap extractRelations(const Trajectory& src, float r_max, RelExtractType tp) {
+  RelationMap relations;
+  Trajectory::const_iterator prev=src.begin();
+  if (prev==src.end())
+    return relations;
+  Trajectory::const_iterator s=prev;
+  ++s;
+  if (s==src.end())
+    return relations;
+  
+  while (s!=src.end()){
+    if (tp==RelOdometry|| tp==RelAll)
+      relations[std::make_pair(prev->first, s->first)]=prev->second.inverse()*s->second;
+    // sucks linear scan
+    if (tp==RelLoop||tp==RelAll) {
+      auto q=src.begin();
+      while (q!=prev) {
+        auto delta=q->second.inverse()*s->second;
+        if (delta.translation().squaredNorm()<r_max*r_max) {
+          relations[std::make_pair(q->first, s->first)]=delta;
+        }
+        ++q;
+      }
+    }
+    prev=s;
+    ++s;
+  }
+  return relations;
+}
+
+void dumpRelations(ofstream& os, const RelationMap& rels, const Trajectory& t) {
+  os << std::fixed << std::setprecision(5);
+  os << "# timestamp1 timestamp2 x y z qx ay qz qw" << endl;
+  for (const auto& r: rels) {
+
+    auto it_from=t.find(r.first.first);
+    if (it_from==t.end())
+      throw std::runtime_error ("no from");
+
+    auto it_to=t.find(r.first.second);
+    if (it_to==t.end())
+      throw std::runtime_error ("no to");
+
+    {
+      double ts=it_from->first;
+      os << ts << " ";
+      const auto& pose=it_from->second;
+      os << pose.translation().transpose() << " ";
+      Quaternionf q(pose.linear());
+      os << q.x() << " "
+         << q.y() << " "
+         << q.z() << " "
+         << q.w() << endl;
+    }
+    {
+      double ts=it_to->first;
+      os << ts << " ";
+      const auto& pose=it_to->second;
+      os << pose.translation().transpose() << " ";
+      Quaternionf q(pose.linear());
+      os << q.x() << " "
+         << q.y() << " "
+         << q.z() << " "
+         << q.w() << endl;
+    }
+    os << endl;
+    
+  }
+}
+
+
+RelationMap evalRelations(const RelationMap& rels_gt, const Trajectory& ev) {
+  RelationMap results;
+  for (auto& r: rels_gt) {
+    auto ts_from=r.first.first;
+    auto ts_to=r.first.second;
+    auto gt_delta=r.second;
+    
+    auto ev_from=ev.getPoseByStamp(ts_from);
+    if  (! ev_from.first)
+      continue;
+    auto ev_to=ev.getPoseByStamp(ts_to);
+    if  (! ev_to.first)
+      continue;
+    results[std::make_pair(ts_from, ts_to)]=gt_delta*ev_to.second.inverse()*ev_from.second;
+  }
+  return results;
+}
+
 void computeATE(ResultMap& dest, const Trajectory& gt, const Trajectory& ev) {
   if (ev.empty())
     return;
-
   for (auto evp: ev){ 
     const auto& ts=evp.first;
     const auto& ev_pose=evp.second;
@@ -18,6 +108,7 @@ void computeATE(ResultMap& dest, const Trajectory& gt, const Trajectory& ev) {
     dest[ts]=poseError(gt_pose, ev_pose);
   }
 }
+
 
 void computeLocalError(ResultMap& dest, const Trajectory& gt, const Trajectory& ev){
   if (ev.empty())
@@ -230,6 +321,53 @@ Eigen::Vector2f rmse(const ResultMap& src) {
   return sum.cast<float>();
 }
 
+void dumpRelationError(const std::string& filename, const RelationMap& rele) {
+  ofstream os(filename);
+  os << std::fixed << std::setprecision(5);
+  os << "# ts_from ts_to x y z qx qy wz qw" << endl;
+  for (auto r: rele) {
+    os << r.first.first << " ";
+    os << r.first.second << " ";
+    os << r.second.translation().transpose() << " ";
+    Eigen::Quaternionf q(r.second.linear());
+    os << q.x() << " " << q.y() << " " << q.z() << " " << q.w() << endl;
+  }
+}
+
+enum RelErrorType {RelRMSE,RelVBR,RelMAX};
+
+Eigen::Vector2f relationErrorStats(const RelationMap& rele, RelErrorType etype=RelRMSE) {
+  Eigen::Vector2d acc=Eigen::Vector2d::Zero();
+  if (! rele.size())
+    return Eigen::Vector2f::Zero();
+  for (auto r: rele) {
+    Eigen::AngleAxisf aa(r.second.linear());
+    double er=aa.angle();
+    double et2=r.second.translation().squaredNorm();
+    switch(etype) {
+    case RelRMSE:
+      acc.x()+=er*er;
+      acc.y()+=et2;
+      break;
+    case RelVBR:
+      acc.x()+=fabs(er);
+      acc.y()+=sqrt(et2);
+      break;
+    case RelMAX:
+      acc.x() = std::max(acc.x(), fabs(er));
+      acc.y() = std::max(acc.y(), sqrt(et2));
+      break;
+    }
+  }
+  double isize=1./rele.size();
+
+  if (etype==RelMAX)
+    return acc.cast<float>();
+
+  return Eigen::Vector2f(sqrt(isize*acc.x()), sqrt(isize*acc.y()));
+}
+
+
 Eigen::Vector2f rootMean(const ResultMap& src) {
   Eigen::Vector2d sum=Eigen::Vector2d::Zero();
   for (const auto& s: src) {
@@ -292,7 +430,7 @@ bool TrajectoryEvaluator::init(const std::string& gt_filename_,
     return false;
   }
   gt_loaded.read(gt_is, log);
-  log << "Read " << gt.size() << " poses" << endl;
+  log << "Read " << gt_loaded.size() << " poses" << endl;
   
   std::ifstream ev_is(ev_filename);
   log << "Loading EV from file [" << ev_filename << "]" << endl;
@@ -309,12 +447,49 @@ bool TrajectoryEvaluator::init(const std::string& gt_filename_,
 
 
 bool TrajectoryEvaluator::eval(std::ostream& log, double ts_min, double ts_max) {
-  ev=ev_loaded.clipRange(ts_min, ts_max);
+  // [claudio] shift the ev stamps, ev_loaded stays as read
+  Trajectory ev_shifted;
+  for (const auto& p: ev_loaded)
+    ev_shifted[p.first+ev_ts_shift]=p.second;
+  ev_shifted.sync();
+  log << "EV stamps shifted by " << ev_ts_shift << " s" << endl;
+  ev=ev_shifted.clipRange(ts_min, ts_max);
   gt=gt_loaded.clipRange(ts_min, ts_max);
+
+  if (ev.empty() || gt.empty())
+    return false;
+
+  double ts_start=std::min(ev.begin()->first, gt.begin()->first);
+  double ts_end=std::min(ev.rbegin()->first, gt.rbegin()->first);
   
+  auto ss_gt=gt.subsample(rel_range);
+  log << "subsampled " << ss_gt.size() << " poses from gt" << endl;
+  
+  gt_rels_odom=extractRelations(ss_gt, rel_range, RelOdometry);
+  log << "found " << gt_rels_odom.size() << " odom_relations" << endl;
+
+  gt_rels_loop=extractRelations(ss_gt, rel_range, RelLoop);
+  log << "found " << gt_rels_loop.size() << " loop_relations" << endl;
+
+  ev.enable_interpolation=true;
+  relodom_e=evalRelations(gt_rels_odom, ev);
+  relloop_e=evalRelations(gt_rels_loop, ev); 
+  ev.enable_interpolation=false;
+ 
+  log << "Evaluating Relations (Odometry)" << endl;
+  log << "REL_ODOM_RMSE [R, T]: " << relationErrorStats(relodom_e, RelRMSE).transpose() << " " <<relodom_e.size() << "/" << gt_rels_odom.size() << endl;
+  log << "REL_ODOM_MAX [R, T]: " << relationErrorStats(relodom_e, RelMAX).transpose() << " " <<relodom_e.size() << "/" << gt_rels_odom.size() << endl;
+  log << "REL_ODOM_VBR [R, T]: " << relationErrorStats(relodom_e, RelVBR).transpose() << " " <<relodom_e.size() << "/" << gt_rels_odom.size() << endl;
+  
+  log << "Evaluating Relations (Loop)" << endl;
+  log << "REL_LOOP_RMSE [R, T]: " << relationErrorStats(relloop_e, RelRMSE).transpose() << " " <<relloop_e.size() << "/" << gt_rels_loop.size() << endl;
+  log << "REL_LOOP_MAX [R, T]: " << relationErrorStats(relloop_e, RelMAX).transpose() << " " <<relloop_e.size() << "/" << gt_rels_loop.size() << endl;
+  log << "REL_LOOP_VBR [R, T]: " << relationErrorStats(relloop_e, RelVBR).transpose() << " " <<relloop_e.size() << "/" << gt_rels_loop.size() << endl;
+
+
   Eigen::Vector2f dest_mean, dest_rmse, dest_le, dest_rpe;
   gt.enable_interpolation=interpolate_on;
-  log << "Computing transform " << align_stretch << endl;
+  log << "Computing transform on a " << ((align_stretch==std::numeric_limits<double>::max())?-1.f:align_stretch) << " m stretch" << endl;
   auto T=gt.computeAlignment(ev, log, false, align_stretch);
   log << T.matrix() << endl;
 
@@ -355,11 +530,22 @@ bool TrajectoryEvaluator::eval(std::ostream& log, double ts_min, double ts_max) 
 bool TrajectoryEvaluator::dump(std::ostream& log, const std::string& output_path){
   std::string traj_filename=ev_raw_filename+"_traj.txt";
   std::string err_filename=ev_raw_filename+"_err.txt";
+  std::string loop_rel_filename=ev_raw_filename+"_lprl.txt";
+  std::string odom_rel_filename=ev_raw_filename+"_odrl.txt";
 
+  
   if (!output_path.empty()) {
     traj_filename = output_path + '/' + traj_filename;
     err_filename = output_path + '/' + err_filename;
+    loop_rel_filename=output_path + '/' + loop_rel_filename;
+    odom_rel_filename=output_path + '/' + odom_rel_filename;
   }
+
+  log << "Dumping_odom relations on file [" << odom_rel_filename << "]" << endl;
+  dumpRelationError(odom_rel_filename, relodom_e);
+
+  log << "Dumping_loop relations on file [" << loop_rel_filename << "]" << endl;
+  dumpRelationError(loop_rel_filename, relloop_e);
 
   log << "Dumping errors trajectory on file [" <<  err_filename << "]" << endl;
   ofstream os_err(err_filename);

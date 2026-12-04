@@ -4,7 +4,10 @@
 #include "srrg_config/property_configurable.h"
 #include <functional>
 #include "kd_slam/tree/tree_.h"
-#include <fstream>
+#include <ostream>
+#include <memory>
+#include <vector>
+#include <unordered_map>
 
 namespace kd_slam {
   namespace icp {
@@ -39,20 +42,20 @@ namespace kd_slam {
       using PerturbationPoseType = typename NodeType::Traits::GeometryTraits::PerturbationPoseType;
       using TerminationCriteria = ICPTerminationCriteriaBase_<Scalar>;
       
-      PARAM(srrg2_core::PropertyFloat, kernel_threshold,      "chi2 kernel threshold",         0.1f,                      &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, kernel_threshold,      "chi2 kernel threshold",         0.025f,                      &_params_changed);
       PARAM(srrg2_core::PropertyFloat, damping,               "linear system damping",         1.0f,                      &_params_changed);
       PARAM(srrg2_core::PropertyFloat, max_error,             "max point-to-plane error",      1.0f,                      &_params_changed);
-      PARAM(srrg2_core::PropertyFloat, min_normal_cos,        "min cosine of normal angle",    float(cos(25./180.*M_PI)), &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, min_normal_cos,        "min cosine of normal angle",    0.7f,                      &_params_changed);
       PARAM(srrg2_core::PropertyInt,   min_good_measurements, "min inliers to accept a round", 10,                        &_params_changed);
       PARAM(srrg2_core::PropertyInt,   max_iterations,        "max ICP iterations",            20,                        &_params_changed);
       PARAM(srrg2_core::PropertyString, log_file, "file where to dump aligner log", "", &_params_changed);
-      PARAM(srrg2_core::PropertyFloat, mean_distance_min,      "offset for leaf_mean cutoff dynamic distance threshold",         0.1f,                      &_params_changed);
-      PARAM(srrg2_core::PropertyFloat, mean_distance_max,      "upper bound for mean cutoff",         2.0f,                      &_params_changed);
-      PARAM(srrg2_core::PropertyFloat, mean_distance_gain,     "slope of the dynamic mean cutoff",    0.05f,                      &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, mean_distance_min,      "offset for leaf_mean cutoff dynamic distance threshold",         1.0f,                      &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, mean_distance_max,      "upper bound for mean cutoff",         1.0f,                      &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, mean_distance_gain,     "slope of the dynamic mean cutoff",    0.0f,                      &_params_changed);
 
-      PARAM(srrg2_core::PropertyFloat, inlier_only_kernel_threshold,      "chi2 kernel threshold for the ",         0.1f,                      &_params_changed);
+      PARAM(srrg2_core::PropertyFloat, inlier_only_kernel_threshold,      "chi2 kernel threshold for the ",         0.025f,                      &_params_changed);
 
-      PARAM(srrg2_core::PropertyInt, inlier_only_max_iterations,      "max iterations in inlier only mode ",         20,                      &_params_changed);
+      PARAM(srrg2_core::PropertyInt, inlier_only_max_iterations,      "max iterations in inlier only mode ",         2,                      &_params_changed);
 
       PARAM(srrg2_core::PropertyConfigurable_<TerminationCriteria>, term_crit, "termination criteria",  nullptr, &_params_changed);
 
@@ -69,7 +72,6 @@ namespace kd_slam {
         const TreeBaseType* fixed_tree = nullptr;
       };
       using FixedEntryPtr = std::shared_ptr<FixedEntry>;
-      std::vector<Stats> moving_leaves_stats;
       
       template <int Dim, typename State_>
       struct FixedEntry_ : public FixedEntry {
@@ -84,14 +86,7 @@ namespace kd_slam {
       };
 
       virtual FixedEntryPtr makeFixedEntry(const TreeBaseType& tree, const IsometryType& iso) = 0;
-      virtual void syncParams() {
-        if (! _log_stream && !param_log_file.value().empty()){
-          _log_stream.reset(new std::ofstream(param_log_file.value()));
-        }
-        if (_log_stream && param_log_file.value().empty()){
-          _log_stream.reset();
-        }
-      }
+      virtual void syncParams();
 
       // ---- pose state interface -------------------------------------------
       virtual IsometryType    getX()                        const = 0;
@@ -107,44 +102,12 @@ namespace kd_slam {
       virtual void buildQuadraticForm(FixedEntry& fixed, bool disable_outliers=false) {}
       virtual void saveStartState() = 0;
       
-      int compute(bool stats_mode=false) {
-        syncParams();
-
-        int  outlier_iter = stats_mode ? 0 : param_max_iterations.value();
-        int  inlier_iter  = stats_mode ? 1 : param_inlier_only_max_iterations.value();
-        stats_log.clear();
-        stats_log.reserve(outlier_iter+inlier_iter);
-        saveStartState();
-
-        int iter=0;
-        for (int k=0; k<outlier_iter; ++k, ++iter) {
-          bool result = oneRound(false, false);
-          stats_log.push_back(stats);
-          if (!result)
-            return -iter;
-          if (param_term_crit.value() && param_term_crit->hasToStop(stats, iter) )
-            break;
-        }
-        for (int k=0; k<inlier_iter; ++k, ++iter) {
-          bool result = oneRound(stats_mode, true);
-          stats_log.push_back(stats);
-          if (!result)
-            return -iter;
-          if (param_term_crit.value() && param_term_crit->hasToStop(stats, iter) )
-            break;
-        }
-        return iter;
-      }
+      int compute(bool stats_mode=false);
 
       virtual bool isGPU() const = 0;
       virtual ~TreeAlignerBase_() = default;
       virtual std::string iterationLogHeader() const = 0;
-      void dumpIterationLog() {
-        if (!_log_stream)
-          return;
-        *_log_stream << iterationLogHeader() << std::endl;
-        for (size_t i=0; i<stats_log.size(); ++i)
-          *_log_stream << "  iter: " << i << " stats: " << stats_log[i] << std::endl;     }
+      void dumpIterationLog();
 
       void setPosePrior(const IsometryType& X_ref=IsometryType::Identity(),
                         const IsometryType& Z=IsometryType::Identity(),
@@ -157,19 +120,28 @@ namespace kd_slam {
       std::vector<Stats> stats_log;
       std::unordered_map<int, FixedEntryPtr> _fixed_forest;
       std::unique_ptr<std::ostream>& logStream() {return _log_stream;}
-    protected:
-      void posePriorBuildQuadraticForm() {
-        if (_pose_prior_info==PoseHessianType::Zero()) {
-          _pose_prior_H.setZero();
-          _pose_prior_b.setZero();
-          return;
+
+      const std::vector<Stats>& movingLeavesStats() {
+        _num_fixed_inliers=0;
+        if (! _moving_leaves_stats_updated) {
+          updateMovingLeavesStats();
+          _moving_leaves_stats_updated=true;
+          _fixed_inliers_updated=false;
         }
-        IsometryType ZXi=(_pose_prior_X_ref*_pose_prior_Z).inverse();
-        PerturbationPoseType e = NodeType::Traits::GeometryTraits::poseToPoseError(ZXi,getX());
-        PoseHessianType J = NodeType::Traits::GeometryTraits::dPoseToPoseError(ZXi,getX());
-        _pose_prior_H=J.transpose()*_pose_prior_info*J;
-        _pose_prior_b=J.transpose()*_pose_prior_info*e;
+        return _moving_leaves_stats;
       }
+   protected:
+      bool _moving_leaves_stats_updated=false;
+      std::vector<Stats> _moving_leaves_stats;
+      
+      bool _fixed_inliers_updated=false;
+      std::vector<uint8_t>  _fixed_inliers;
+      
+      void updateFixedInliers();
+      int _num_fixed_inliers=0;
+      virtual void updateMovingLeavesStats() {}
+      
+      void posePriorBuildQuadraticForm();
       bool _params_changed = true;
       mutable std::unique_ptr<std::ostream> _log_stream;
       IsometryType _pose_prior_X_ref=IsometryType::Identity();

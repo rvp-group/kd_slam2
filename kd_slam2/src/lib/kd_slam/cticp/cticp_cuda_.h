@@ -34,7 +34,7 @@ namespace kd_slam { namespace cticp {
       using KDTreeType           = TreeCUDA_<Tree_<NodeType>>;
       using WorkspaceType        = CTICP_CUDAWorkspace_<Base_>;
       using State                = typename Base::State;
-      using Base::moving_leaves_stats;
+      using Base::_moving_leaves_stats;
 
       static constexpr bool IsGPU=true;
       bool isGPU() const override {return IsGPU;}
@@ -50,6 +50,7 @@ namespace kd_slam { namespace cticp {
     protected:
       void _buildQuadraticForm(bool disable_outliers=false) override;
       void _buildQuadraticFormDual(bool disable_outliers=false) override;
+      void updateMovingLeavesStats() override;
   
     };
 

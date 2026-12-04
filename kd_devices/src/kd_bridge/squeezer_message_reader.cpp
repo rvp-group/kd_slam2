@@ -76,49 +76,49 @@ namespace kd_devices {
   }
 
   void SqueezerMessageReader::open() {
-    auto inner=param_reader.value();
+    auto inner=param_reader.constValue();
     if (!inner)
       throw std::runtime_error("SqueezerMessageReader ["+name()+"]: no reader");
     // what is set on us goes to the inner reader
-    if (!param_bag_path.value().empty())
-      inner->param_bag_path.setValue(param_bag_path.value());
-    if (!param_topics.value().empty())
-      inner->param_topics.setValue(param_topics.value());
-    if (param_squeeze.value()) {
+    if (!param_bag_path.constValue().empty())
+      inner->param_bag_path.setValue(param_bag_path.constValue());
+    if (!param_topics.constValue().empty())
+      inner->param_topics.setValue(param_topics.constValue());
+    if (param_squeeze.constValue()) {
       auto raw=inner->property<PropertyBool>("raw_clouds");
       if (raw)
         raw->setValue(true);
     }
     _streams.clear();
     _started=false;
-    _rng.seed(param_noise_seed.value());
+    _rng.seed(param_noise_seed.constValue());
     inner->open();
   }
 
   bool SqueezerMessageReader::isGood() const {
-    auto inner=param_reader.value();
+    auto inner=param_reader.constValue();
     return inner && inner->isGood();
   }
 
   bool SqueezerMessageReader::isOpen() const {
-    auto inner=param_reader.value();
+    auto inner=param_reader.constValue();
     return inner && inner->isOpen();
   }
 
   void SqueezerMessageReader::close() {
-    auto inner=param_reader.value();
+    auto inner=param_reader.constValue();
     if (inner)
       inner->close();
   }
 
   std::shared_ptr<MessageBase> SqueezerMessageReader::readOne() {
-    auto inner=param_reader.value();
+    auto inner=param_reader.constValue();
     if (!inner)
       return nullptr;
     std::shared_ptr<MessageBase> m;
     while ((m=inner->readOne())) {
       std::shared_ptr<MessageBase> out;
-      if (param_squeeze.value()) {
+      if (param_squeeze.constValue()) {
         auto pc=std::dynamic_pointer_cast<Message_<PointCloud2Data> >(m);
         if (!pc) {
           if (!_started)
@@ -160,7 +160,7 @@ namespace kd_devices {
         if (p.x!=0 || p.y!=0 || p.z!=0)
           full[p.column]=true;
       const double fraction=double(std::count(full.begin(), full.end(), true))/msg.width;
-      if (fraction<param_min_columns.value()) {
+      if (fraction<param_min_columns.constValue()) {
         cerr << "[SqueezerMessageReader] " << msg.topic << ": " << fraction
              << " of the columns, waiting for a good cloud, skipped" << endl;
         return nullptr;
@@ -193,7 +193,7 @@ namespace kd_devices {
            << " out of model: " << s.squeezer->out_of_model
            << " out of range: " << s.squeezer->out_of_range
            << " max residual: " << s.squeezer->max_residual << endl;
-    if (param_verbose.value() && s.squeezer->no_return)
+    if (param_verbose.constValue() && s.squeezer->no_return)
       cerr << "[SqueezerMessageReader] " << msg.topic << " scan " << s.index
            << " no return: " << s.squeezer->no_return << endl;
 
@@ -219,8 +219,8 @@ namespace kd_devices {
     OusterSqueezer squeezer(blob->geometry);
     vector<OusterRawPoint> cloud;
     squeezer.unsqueeze(blob->scan, cloud);
-    if (param_noise_sigma.value()>0) {
-      normal_distribution<float> noise(0.f, param_noise_sigma.value());
+    if (param_noise_sigma.constValue()>0) {
+      normal_distribution<float> noise(0.f, param_noise_sigma.constValue());
       for (auto& p: cloud) {
         const Eigen::Vector3f v(p.x, p.y, p.z);
         if (v.isZero(0))  // empty
@@ -230,7 +230,7 @@ namespace kd_devices {
       }
     }
 
-    if (param_to_kd.value()) {
+    if (param_to_kd.constValue()) {
       auto out=std::make_shared<Message_<PointCloudXYZTData> >();
       out->topic=msg.topic;
       out->log_stamp_ns=msg.log_stamp_ns;

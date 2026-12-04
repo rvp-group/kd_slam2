@@ -162,7 +162,7 @@ namespace kd_slam {
         fr.reason,
         VectorType::Zero(),
         fr.topic, fr.bag_offset, fr.stamp_ns));
-      pushEvent(std::make_shared<EvOdom>(fr.ts, fr.kf_ref, Odometry, fr.pose_in_kf, pose_global, empty, 0.));
+      pushEvent(std::make_shared<EvOdom>(fr.ts, fr.kf_ref, Odometry, fr.pose_in_kf, pose_global, empty, 0., 0.));
     }
 
     // one final proc + done

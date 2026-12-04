@@ -6,6 +6,15 @@ namespace kd_slam {
 
     template <typename Scalar_>
     __CUDA_EXPORT_INLINE__
+    typename GeometryTraits_<2, Scalar_>::AnglesType
+    GeometryTraits_<2, Scalar_>::toAngles(const typename GeometryTraits_<2, Scalar_>::VectorType& v) {
+      AnglesType a;
+      a(0,0)=atan2(v.y(), v.x());
+      return a;
+    }
+
+    template <typename Scalar_>
+    __CUDA_EXPORT_INLINE__
     typename GeometryTraits_<2, Scalar_>::MatrixType
     GeometryTraits_<2, Scalar_>::rot2d(Scalar_ theta) {
       const Scalar_ s = std::sin(theta), c = std::cos(theta);
@@ -113,11 +122,20 @@ namespace kd_slam {
       direction = M.linear() * direction;
     }
 
+    template <typename Scalar_>
+    __CUDA_EXPORT_INLINE__
+    void GeometryTraits_<2, Scalar_>::applyVelocities(const VelocityVectorType& v,
+                                                      VectorType& p,
+                                                      double dts_mean) {
+      const auto M = expmap(v * Scalar_(dts_mean));
+      p      = M * p;
+    }
+
 
     template <typename Scalar_>
     __CUDA_EXPORT_INLINE__
     Scalar_ GeometryTraits_<2, Scalar_>::getAngle(const MatrixType& R) {
-      return atan2(R(1,0),R(0,0));
+      return fatan2<Scalar>(R(1,0),R(0,0));
     }
 
   }

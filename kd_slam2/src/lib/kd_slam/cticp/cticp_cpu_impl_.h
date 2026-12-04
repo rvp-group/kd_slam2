@@ -4,7 +4,7 @@
 #include <future>
 #include "cticp_cpu_.h"
 #include "kd_slam/utils/stable_adder_.h"
-
+#include <numeric>
 
 namespace kd_slam {
   namespace cticp {
@@ -16,7 +16,7 @@ namespace kd_slam {
     template <typename Base_>
     void CTICP_CPU_<Base_>::setMoving(const TreeBaseType& moving) {
       this->_moving = &moving;
-      moving_leaves_stats.resize(moving._num_leaves);
+      _moving_leaves_stats.resize(moving._num_leaves);
     }
 
     template <typename Base_>
@@ -66,7 +66,7 @@ namespace kd_slam {
                                this->fixed_state, this->moving_state, this->_cache,
                                this->_fixed->_nodes_ptr, moving_leaf, this->params, disable_outliers);
           stats_adder.add(stats_buf);
-          moving_leaves_stats[i]=stats_buf;
+          _moving_leaves_stats[i]=stats_buf;
           diag_pose_adder.add(diag_pose_buf);
           diag_vel_adder.add(diag_vel_buf);
           cross_adder.add(cross_buf);
@@ -93,10 +93,11 @@ namespace kd_slam {
         ret.H.template block<VDim, VDim>(PDim, PDim) = H_vel;
         ret.b.template head<PDim>() = b_pose;
         ret.b.template tail<VDim>() = b_vel;
+
         return ret;
       };
 
-      int nt=std::min(param_num_threads.value(), MAX_THREADS);
+      int nt=std::min(param_num_threads.constValue(), MAX_THREADS);
       
       if (nt<=1) {
         BQFReturn ret=bqf(0, this->_moving->_num_leaves);
@@ -169,7 +170,7 @@ namespace kd_slam {
         Base_::quadraticTermDual(view, 0,
                                  this->fixed_state, this->moving_state, this->_cache,
                                  this->_fixed->_nodes_ptr, moving_leaf, this->params, disable_outliers);
-        moving_leaves_stats[i]=stats_buf;
+        _moving_leaves_stats[i]=stats_buf;
         stats_adder.add(stats_buf);
         diag_pose_adder.add(diag_pose_buf);
         diag_vel_adder.add(diag_vel_buf);

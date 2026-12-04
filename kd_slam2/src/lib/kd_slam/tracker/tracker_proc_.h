@@ -51,10 +51,11 @@ namespace kd_slam {
       using Base_::_param_changed;
       
       TrackerParams _tracker_params;
-      PARAM(srrg2_core::PropertyFloat, min_inlier_frac,    "min inlier fraction to keep keyframe",        0.6f,  &_param_changed);
-      PARAM(srrg2_core::PropertyFloat, min_coverage,    "min coverage to keep keyframe",        0.0f,  &_param_changed);
-      PARAM(srrg2_core::PropertyFloat, max_kf_trans,       "max translation before new keyframe [m]",     3.0f,  &_param_changed);
-      PARAM(srrg2_core::PropertyFloat, max_kf_rot_deg,     "max rotation before new keyframe [deg]",      360.f, &_param_changed);
+      PARAM(srrg2_core::PropertyFloat, tracker_min_inliers_ratio, "min inlier fraction to keep keyframe",        0.0f,  &_param_changed);
+      PARAM(srrg2_core::PropertyFloat, tracker_min_overlap,  "min overlap to keep keyframe",        0.2f,  &_param_changed);
+      PARAM(srrg2_core::PropertyFloat, tracker_min_coverage, "min coverage to keep keyframe (0=off)", 0.0f,  &_param_changed);
+      PARAM(srrg2_core::PropertyFloat, tracker_max_kf_trans, "max translation before new keyframe [m]",     3.0f,  &_param_changed);
+      PARAM(srrg2_core::PropertyFloat, tracker_max_kf_rot_deg, "max rotation before new keyframe [deg]",      360.f, &_param_changed);
       PARAM(srrg2_core::PropertyConfigurable_<AlignerBase>,       odom_aligner,       "odometry aligner",   nullptr, &_param_changed);
       PARAM(srrg2_core::PropertyConfigurable_<DescriptorMatcher>, descriptor_matcher, "descriptor matcher", nullptr, &_param_changed);
       PARAM(srrg2_core::PropertyConfigurable_<MotionModelType>, motion_model,  "motion model used in the tracker", std::make_shared<MotionModelType>(), &_param_changed);
@@ -70,11 +71,12 @@ namespace kd_slam {
           _floating_frame->ts : 0;
       }
 
-      void push(std::shared_ptr<frame::FrameBase> f) override;
       virtual void addFrame(const FrameTreePtr& src);
       void reset() override;
       void syncParams() override;
     protected:
+      void _push(std::shared_ptr<frame::FrameBase> f) override;
+      void _onDone() override;
       const IsometryType& poseGlobal() const { return _floating_frame? _floating_frame->pose_in_world : _pose_in_kf;}
       FramePtr makeFrame(FrameTreePtr src);
       bool shouldSwitchKeyframe(const IsometryType& X, const ICPStats& stats) const;
@@ -88,7 +90,6 @@ namespace kd_slam {
       FramePtr     _floating_frame;
       int          _frame_idx     = 0;
       double       _t_align       = 0;
-
     };
 
   } // namespace slam

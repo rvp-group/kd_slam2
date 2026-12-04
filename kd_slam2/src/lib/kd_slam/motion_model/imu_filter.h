@@ -66,7 +66,18 @@ namespace kd_slam{
                    const Vector3f& w_meas,
                    const Vector3f& a_meas);
 
-  
+      Vector3f aMean() {
+        if (! meas_cnt)
+          return Vector3f::Zero();
+        return a_meas_sum*(1./meas_cnt)-X.ba;
+      }
+
+      Vector3f wMean() {
+        if (! meas_cnt)
+          return Vector3f::Zero();
+        return w_meas_sum*(1./meas_cnt)-X.bg;
+
+      }
       void update(double ts,
                   const Vector6f& delta){
         update(ts, delta, sigma_dX);

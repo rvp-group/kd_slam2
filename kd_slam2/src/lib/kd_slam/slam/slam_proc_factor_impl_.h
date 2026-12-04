@@ -32,6 +32,7 @@ namespace kd_slam {
       f.omega_to_from = GeometryTraits::transformOmega(f.omega_from_to, f.Z_from_to);
       f.det_from_to   = f.omega_from_to.determinant();
       f.det_to_from   = f.omega_to_from.determinant();
+      f.trans_lambda_min = match.trans_lambda_min;
       f.stats         = match.stats;
       f.coverage      = match.coverage;
       f.type          = ft;
@@ -69,6 +70,7 @@ namespace kd_slam {
         m.omega = _local_aligner->getPoseHessian();
         if (! m.omega.allFinite()) {
           m.omega.setIdentity();
+          m.trans_lambda_min=0;
           cerr << "illegal factor, NAN" << endl;
         }
         
@@ -77,6 +79,7 @@ namespace kd_slam {
         if (eig.eigenvalues()(0)<=0) {
           cerr << "negative omega!" << endl;
           m.omega.setIdentity();
+          m.trans_lambda_min=0;
         }
 
       }

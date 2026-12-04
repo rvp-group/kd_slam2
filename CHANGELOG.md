@@ -1,5 +1,84 @@
 # Changelog
 
+## v2.6
+### Algo
+- Two-level gating: a match enters the graph only if it passes
+  (1) the alignment thresholds (loop or relocalize), then
+  (2) the factor thresholds of its own factor type.
+  - loop: spatial -> descriptor -> descriptor consensus -> ICP floating
+    -> loop thresholds -> ICP keyframe -> loop factor thresholds
+    -> ICP consensus
+  - relocalize: same two levels (relocalize, then factor thresholds)
+  - odometry factors: always added (for now), evaluated with the
+    factor thresholds
+- Decision metrics, from the ICP stats:
+  - overlap  = fixed inliers / min(#leaves moving, #leaves fixed)
+  - coverage = fixed inliers / union of the two leaf sets
+  - nscore: normalized score in [0,1] (needs an inlier-only ICP round)
+  - degeneracy: lambda_min(H_tt)/inliers and rotational lambda ratio
+  each gate has its own inliers / nscore / overlap / coverage thresholds
+  (0 = off)
+- Covariance propagation: from the current keyframe along the
+  best-conditioned path in the graph (edge cost 1/lambda_min(H_t)),
+  not the shortest one in hops
+- Mop (dynamics removal): range image see-through on the floating frames
+  before they enter the keyframe trees; rebuilds the trees, so it runs
+  only from clouds (not from pre-built trees); local map reloading,
+  parallel
+- Telemetry: per-candidate stats (chi2, score, nscore, overlap, coverage,
+  inliers, degeneracy, fail reason) for loops and relocalization
+
+### Map I/O
+- maps are saved and loaded through Boss only, never through ROS: the
+  bundler no longer needs the ROS packages to read a map
+- requires pulling srrg2_core again (BLOB paths are stored relative to the
+  output file, so a map can be loaded from any directory)
+
+### Determinism
+- two race conditions fixed: in the mop, and on symbols/points removed
+  (the CPU tree no longer owns the points)
+- parameters read across threads with constValue() (value() marked them
+  as changed and triggered a syncParams race)
+- the CPU path gives bit-identical results on the same machine and across
+  machines with the same architecture
+
+### Eval (kd_eval_tools)
+- ATE_RMSE reported next to ATE_VBR (the benchmark formula)
+- relation errors: REL_ODOM and REL_LOOP (RMSE, MAX, VBR)
+- estimate stamps can be shifted (ev_ts_shift, traj_intcompare 4th arg)
+
+### Viewer
+- kd_bundler writes the map as PLY (one point per leaf, mean and normal,
+  world frame) to <map>.ply
+
+### Ingest
+- ingest layer decoupled: reader configs (r_ouster, r_boss, r_squeeze, r_bag) passed with `kd_slam -r`;
+  the pipeline config is the same whatever the source
+
+### Build
+- CUDA libraries loaded through dl.conf (libkd_slam_cuda_init.so first), no explicit dlopen;
+  a missing library is skipped with a warning
+
+### Configs
+- parameters and thresholds refactored: old configs are NOT compatible
+- one config per sensor setup, with and without mop:
+  - os0-1024: NC, VBR handheld (OS0-2048), Aielli, and FusionPortable
+    (OS1-128) without mop
+  - os0-1024_nc: same, plus the vertical angle offset (-0.125 deg)
+  - os1-128_mop: same as os0-1024_mop, except the mop vertical field of
+    view (+-22.5 deg)
+  - os1-64_vbr: VBR drive
+  - hdl-64_rect: KITTI
+  - 2D
+  Loop and relocalize thresholds differ between mop and nomop: the mop
+  rebuilds the tree, so the support changes
+- CT-ICP is the default odometry
+- bundles: drive / handheld / 2D
+- new code defaults taken from the configs
+- *_squeeze.conf, *_live.conf and *_dump.conf removed
+- the producer is named `preproc` by default, set with `-L`; old configs must rename their `loader`
+  to `preproc` (the shipped configs are updated)
+
 ## v2.5 "No ROS for the Wicked" -- 2026-10-31
 ### Algo
 - Gravity factor: gravity prior in the SLAM state and in BA (use_gravity, default on);

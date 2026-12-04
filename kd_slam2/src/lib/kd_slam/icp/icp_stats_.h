@@ -15,7 +15,9 @@ namespace kd_slam {
       int    num_cut       = 0;
       int    num_err_normal= 0;
       int    num_err_fn    = 0;
-      int    num_fixed_leaves = 0; // set after the build, ignored by operator+=
+      int    num_fixed_leaves = 0;  // set after the build, ignored by operator+=
+      int    fixed_match_idx  = -1; // inliers with no repetitions //used internallt
+      int    num_fixed_inliers    = 0; // inliers with no repetitions //used internallt
       Scalar chi2             = 0;
       Scalar chi2_kernelized  = 0;
       Scalar pert_pose_norm        = 0;
@@ -38,6 +40,8 @@ namespace kd_slam {
         return num_leaves?(Scalar)num_inliers/(Scalar)num_leaves:0;
       }
 
+      /*
+        // sbajjata contava le foje della fixed un sacco de vorte
       __CUDA_EXPORT_INLINE__
       Scalar coverage() const {
         if (! num_fixed_leaves)
@@ -45,6 +49,23 @@ namespace kd_slam {
         int size_merged=(numLeaves()+num_fixed_leaves)-num_inliers;
         return (Scalar)num_inliers/(Scalar)(size_merged);
       }
+      */
+      __CUDA_EXPORT_INLINE__
+      Scalar coverage() const {
+        if (! num_fixed_leaves)
+          return -1;
+        int size_merged=(numLeaves()+num_fixed_leaves)-num_fixed_inliers;
+        return (Scalar)num_fixed_inliers/(Scalar)(size_merged);
+      }
+
+      __CUDA_EXPORT_INLINE__
+      Scalar overlap() const {
+        int size_min=std::min(num_fixed_leaves, numLeaves());
+        if (! size_min)
+          return 0;
+        return (Scalar)num_fixed_inliers/(Scalar)(size_min);
+      }
+
       __CUDA_EXPORT_INLINE__
       Scalar score() const {
         return inlierRatio() / (chi2_kernelized / num_inliers + 1e-6f);
@@ -57,8 +78,11 @@ namespace kd_slam {
         num_cut=0;
         num_err_normal=0;
         num_err_fn=0;
+        num_fixed_inliers=0;
         chi2=0;
         chi2_kernelized=0;
+        fixed_match_idx=-1;
+        
       }
 
       __CUDA_EXPORT_INLINE__
@@ -118,9 +142,9 @@ namespace kd_slam {
       PARAM(srrg2_core::PropertyFloat, d_score, "score_change between iterations, smaller than that terminates",       1e-3,   nullptr);
       virtual bool hasToStop(Stats& s, int it) override {
         if (it>0) {
-          bool pert_ok=s.pert_pose_norm < param_d_pert.value();
+          bool pert_ok=s.pert_pose_norm < param_d_pert.constValue();
           Scalar d_score= s.score()-prev_score;
-          bool score_ok = (d_score>0) && (d_score)/(prev_score + 1e-6) < param_d_score.value();
+          bool score_ok = (d_score>0) && (d_score)/(prev_score + 1e-6) < param_d_score.constValue();
           if (pert_ok && score_ok)
             return true;
         }

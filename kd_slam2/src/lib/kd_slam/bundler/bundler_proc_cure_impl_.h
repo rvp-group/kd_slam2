@@ -77,6 +77,7 @@ namespace kd_slam {
         f.omega_to_from = GeometryTraits::transformOmega(f.omega_from_to, f.Z_from_to);
         f.det_from_to   = f.omega_from_to.determinant();
         f.det_to_from   = f.omega_to_from.determinant();
+        f.trans_lambda_min = match.trans_lambda_min;
         f.stats         = match.stats;
         f.type          = Loop;
         PGOFactorPtr f_ptr= std::make_shared<PGOFactor>(f);

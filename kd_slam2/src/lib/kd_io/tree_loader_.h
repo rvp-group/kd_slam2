@@ -37,6 +37,7 @@ namespace kd_slam {
     using GeneratorType       = TreeGenerator_<NodeType>;
     using FrameTree           = frame::FrameTree_<NodeType>;
     using PointCloudType      = std::vector<typename PointTraits::PointType>;
+    using VectorType          = typename NodeType_::VectorType;
     static constexpr int Dim  = NodeType_::Dim;
 
     using EventLoadTree     = typename kd_slam::map::EventLoadTree;

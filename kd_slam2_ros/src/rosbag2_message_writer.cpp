@@ -194,7 +194,7 @@ Rosbag2MessageWriter::Rosbag2MessageWriter() {
 
 void Rosbag2MessageWriter::open() {
   rosbag2_storage::StorageOptions opts;
-  opts.uri        = param_out_path.value();
+  opts.uri        = param_out_path.constValue();
   opts.storage_id = "mcap";
   _writer.open(opts);
   _open = true;

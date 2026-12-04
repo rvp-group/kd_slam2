@@ -84,7 +84,7 @@ namespace kd_slam {
       PARAM(srrg2_core::PropertyConfigurable_<srrg2_solver::Solver>, solver,
             "PGO solver", nullptr, &_param_changed);
       PARAM(srrg2_core::PropertyFloat, pgo_chi2_threshold,
-            "when to trigger pgo",             0.1f,  &_param_changed);
+            "when to trigger pgo",             5.f,  &_param_changed);
       PARAM(srrg2_core::PropertyFloat, velocity_prior_info,
             "prior for velocity from cticp",   1000,  &_param_changed);
 

@@ -31,10 +31,10 @@ int xioctl(int fd, int request, void* arg){
 }
 
 void V4LCamera::open(){
-  device=param_device.value();
-  width=param_width.value();
-  height=param_height.value();
-  pixel_format=param_pixel_format.value();
+  device=param_device.constValue();
+  width=param_width.constValue();
+  height=param_height.constValue();
+  pixel_format=param_pixel_format.constValue();
   if (fd>0) {
     throw std::runtime_error ("camera already opened");
   }

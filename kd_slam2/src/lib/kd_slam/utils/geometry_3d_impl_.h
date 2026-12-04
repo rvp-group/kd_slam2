@@ -6,6 +6,16 @@ namespace kd_slam {
 
     template <typename Scalar_>
     __CUDA_EXPORT_INLINE__
+    typename GeometryTraits_<3, Scalar_>::AnglesType
+    GeometryTraits_<3, Scalar_>::toAngles(const typename GeometryTraits_<3, Scalar_>::VectorType& v) {
+      AnglesType a;
+      a(0)=fatan2<Scalar>(v.y(),v.x());
+      a(1)=fatan2<Scalar>(v.z(), sqrt(v.x()*v.x()+v.y()*v.y()));
+      return a;
+    }
+
+    template <typename Scalar_>
+    __CUDA_EXPORT_INLINE__
     typename GeometryTraits_<3, Scalar_>::MatrixType
     GeometryTraits_<3, Scalar_>::skew(const VectorType& v) {
       MatrixType m;
@@ -223,6 +233,18 @@ namespace kd_slam {
     __CUDA_EXPORT_INLINE__
     Scalar_ GeometryTraits_<3, Scalar_>::getAngle(const MatrixType& R) {
       return angleFromRotation(R);
+    }
+
+    
+    template <typename Scalar_>
+    __CUDA_EXPORT_INLINE__
+    void GeometryTraits_<3, Scalar_>::applyVelocities(const VelocityVectorType& v,
+                                                      VectorType& p,
+                                                      double dts_mean) {
+      const VectorType t_delta = v.template head<3>() * Scalar_(dts_mean);
+      const VectorType r_delta = v.template tail<3>() * Scalar_(dts_mean);
+      const MatrixType R_delta = rodrigues(r_delta);
+      p      = R_delta * p + t_delta;
     }
 
   }

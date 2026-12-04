@@ -23,7 +23,7 @@ using AppTraits2D = AppTraits_<d2::NodeType>;
 using AppTraits3D = AppTraits_<d3::NodeType>;
 
 template <typename AppTraits>
-static int run(PropertyContainerManager& manager,
+static int run(const std::string&        proc_config,
                const std::string&        proc_name,
                bool                      a_gl,
                bool                      a_logger,
@@ -37,7 +37,9 @@ static int run(PropertyContainerManager& manager,
   using ProcType   = typename AppTraits::ProcType;
   using NodeType   = typename AppTraits::NodeType;
   using LoaderType = typename AppTraits::LoaderType;
-
+  PropertyContainerManager manager;
+  manager.read(proc_config);
+  
   if (!a_input_map.isSet()) {
     cerr << "input map (-im) required\n";
     return -1;
@@ -55,7 +57,7 @@ static int run(PropertyContainerManager& manager,
 
   runner.on_ply_save = [&]() {
     if (a_output_map.isSet() && !a_output_map.value().empty())
-      proc->writePLY(a_output_map.value()+"ply");
+      proc->writePLY(a_output_map.value()+".ply");
   };
 
   list<event::EventSinkPtr> sinks;
@@ -107,7 +109,8 @@ static int run(PropertyContainerManager& manager,
 }
 
 int main(int argc, char** argv) {
-  setupMain(argc, argv);
+  srrgInit(argc, argv);
+  ConfigurableManager::initFactory(crawlForFile("dl.conf"));
 
   ParseCommandLine cmd(argv, banner);
   ArgumentString a_config    (&cmd, "c",  "config",     "pipeline config file",          "config.json");
@@ -122,14 +125,11 @@ int main(int argc, char** argv) {
   ArgumentInt    a_rounds    (&cmd, "r", "rounds",  "run n iterations", 1); 
   ArgumentFlag   a_web          (&cmd, "web",    "web-server",   "http for controlling the thing");
   cmd.parse();
-
-  PropertyContainerManager manager;
   cmd.summary();
-  manager.read(a_config.value());
 
   if (a_2d.isSet())
-    return run<AppTraits2D>(manager,  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
+    return run<AppTraits2D>(a_config.value(),  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
                             a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
-  return run<AppTraits3D>(manager,  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
+  return run<AppTraits3D>(a_config.value(),  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
                           a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
 }

@@ -14,10 +14,10 @@ namespace kd_slam {
       if (!_param_changed)
         return;
       T_::syncParams();
-      _optimizer_params.pgo_chi2_threshold     = param_pgo_chi2_threshold.value();
-      _optimizer_params.velocity_prior_info    = param_velocity_prior_info.value();
-      if (param_solver.value() && param_solver.value() != _solver) {
-        _solver = param_solver.value();
+      _optimizer_params.pgo_chi2_threshold     = param_pgo_chi2_threshold.constValue();
+      _optimizer_params.velocity_prior_info    = param_velocity_prior_info.constValue();
+      if (param_solver.constValue() && param_solver.constValue() != _solver) {
+        _solver = param_solver.constValue();
         _solver->param_actions.pushBack(_solver_action);
         _solver->param_actions.pushBack(_solver_action_predeskew);
       }

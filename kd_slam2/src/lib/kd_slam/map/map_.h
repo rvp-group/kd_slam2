@@ -8,6 +8,7 @@
 #include "kd_slam/icp/icp_.h"
 #include "kd_slam/cticp/cticp_.h"
 #include "kd_slam/tree/node_traits_.h"
+#include "kd_slam/mop/voxel_.h"
 #include "map_common.h"
 #include "map_traits_.h"
 
@@ -35,8 +36,8 @@ namespace kd_slam {
       using FrameTreePtr    = std::shared_ptr<FrameTree>;
       using VelocityVectorType = typename NodeType::GeometryTraits::VelocityVectorType;
       using DescriptorExtractor = descriptor::Extractor_<TreeCPU_<TreeBaseType>, ExtractorLevel>;
-      using DescriptorType      = typename DescriptorExtractor::DescriptorType;
-
+      using DescriptorType                 = typename DescriptorExtractor::DescriptorType;
+      using PerturbationPoseType           = typename AlignerBase::PerturbationPoseType;
       
       using SolverVariableType             = typename MapTraits_<Node_>::SolverVariableType;
       using SolverPGOFactorType            = typename MapTraits_<Node_>::SolverPGOFactorType;
@@ -44,9 +45,11 @@ namespace kd_slam {
       using SolverVelocityPriorFactorType  = typename MapTraits_<Node_>::SolverVelocityPriorFactorType;
       using SolverGravityVariableType      = typename MapTraits_<Node_>::SolverGravityVariableType;
       using SolverGravityFactorType        = typename MapTraits_<Node_>::SolverGravityFactorType;
-      
+      using Voxel                          =Voxel_<typename NodeType::Traits>;
+
       SolverGravityVariableType*           solver_gravity=nullptr;
       static constexpr bool HasGravity     = MapTraits_<Node_>::HasGravity;
+      using PointTraits                    = typename Node_::Traits;
       
       struct Frame : public FrameTree {
         using InformationMatrixType = PoseHessianType;
@@ -69,6 +72,8 @@ namespace kd_slam {
         SolverGravityFactorType*       solver_gravity_factor = nullptr;
         using FrameTree::ts;
         using FrameTree::tree;
+        using FrameTree::points;
+        
         Frame(double ts,
               std::shared_ptr<TreeBaseType> t,
               const DescriptorType& desc,
@@ -107,8 +112,18 @@ namespace kd_slam {
           }
         }
         void applyVelocity() {
+          using GT=typename NodeType::GeometryTraits;
           if (velocity!=VelocityVectorType::Zero() && tree) {
             tree->applyVelocitiesInPlace(velocity);
+            if constexpr(PointTraits::HasTimestamp) {
+              if (points) {
+                for (auto& p: (*points)) {
+                  GT::applyVelocities(velocity,
+                                      PointTraits::coordinates(p),
+                                      PointTraits::stamp(p)-tree->_ts_start);
+                }
+              }
+            }
           } 
           velocity.setZero();
           if (solver_velocity_prior)

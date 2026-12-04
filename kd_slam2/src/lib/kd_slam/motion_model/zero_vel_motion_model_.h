@@ -86,10 +86,10 @@ namespace kd_slam{
         using namespace std;
         if (! _param_changed)
           return;
-        if (_prev_log_stream_fname==param_log_file.value())
+        if (_prev_log_stream_fname==param_log_file.constValue())
           return;
         _log_stream.reset(nullptr);
-        _prev_log_stream_fname=param_log_file.value();
+        _prev_log_stream_fname=param_log_file.constValue();
         if (_prev_log_stream_fname.empty())
           return;
         _log_stream.reset(new std::ofstream(_prev_log_stream_fname));

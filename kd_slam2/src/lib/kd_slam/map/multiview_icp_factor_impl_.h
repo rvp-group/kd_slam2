@@ -34,7 +34,9 @@ namespace kd_slam {
       _enabled         = m.hitRatio() > kd_factor->disable_hit_ratio;
       kd_factor->is_enabled = _enabled;
       _stats.chi       = m.chi2;
-      _measurement_dim = m.num_inliers;
+      _measurement_dim = m.numLeaves();
+      _stats.inlier_count = m.num_inliers;
+      _stats.outlier_count = m.num_outliers;
       this->robustify();
 
       if (chi_only || !isValid())

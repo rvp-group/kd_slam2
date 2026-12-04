@@ -177,13 +177,13 @@ HTTPResponse DevServer::_onRequest(const HTTPRequest& req) {
 
 void DevServer::run() {
   HttpServer http_server;
-  if (!http_server.listen(param_http_port.value())) {
-    cerr << "failed to bind http port " << param_http_port.value() << endl;
+  if (!http_server.listen(param_http_port.constValue())) {
+    cerr << "failed to bind http port " << param_http_port.constValue() << endl;
     return;
   }
   http_server.on_request=[this](const HTTPRequest& req) { return _onRequest(req); };
   std::thread http_thr([&]{ http_server.spin(); });
-  cerr << "http stats on port " << param_http_port.value() << endl;
+  cerr << "http stats on port " << param_http_port.constValue() << endl;
   signal(SIGINT, sigintHandler);
   while (running)
     std::this_thread::sleep_for(std::chrono::milliseconds(100));

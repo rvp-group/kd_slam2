@@ -1,6 +1,8 @@
 #pragma once
 #include "frame_match_.h"
 #include "map_align_utils_.h"
+#include <Eigen/Eigenvalues>
+#include <stdexcept>
 
 namespace kd_slam {
   namespace slam {
@@ -72,32 +74,48 @@ namespace kd_slam {
                                      KDFactorType ft,
                                      bool stats_mode) {
       // ICP: keyframe fixed, root_frame moving, pose as initial guess
-      alignFrames(aligner, fixed_frame, moving_frame, pose, ft, stats_mode);
+      int retval = alignFrames(aligner, fixed_frame, moving_frame, pose, ft, stats_mode);
 
       stats        = aligner.stats;
+      nscore       = nScore(aligner, stats_mode, retval);
+      if (th.min_nscore>0 && nscore<0)
+        throw std::runtime_error("FrameMatch::rematch| min_nscore set but the aligner has no inlier-only round (inlier_only_max_iterations=0)");
 
       coverage = stats.coverage();
-      
+      overlap  = stats.overlap();
       inlier_ratio = stats.inlierRatio();
       score = stats.score();
+      {
+        auto lr=eigenvaluesRatio(aligner.getPoseHessian());
+        lambda_t_ratio=lr(0);
+        lambda_r_ratio=lr(1);
+        trans_lambda_min=transMinEigenvalue(aligner.getPoseHessian());
+      }
 
       if (inlier_ratio < th.min_inlier_ratio) {
         result = MatchFailInlierRatio;
-      } else if (coverage<th.min_coverage) {
+      } else if (th.min_coverage>0 && coverage<th.min_coverage) { // [claudio] 0=off, coverage is -1 w/o fixed leaves
         result = MatchFailCoverage;
-      } else if (!std::isfinite(score) || score < th.min_score) {
+      } else if (overlap<th.min_overlap) {
+        result = MatchFailOverlap;
+      } else if (!std::isfinite(score) || score < th.min_score
+                 || (th.min_nscore>0 && nscore < th.min_nscore)) {
         result = MatchFailScore;
       } else if(!aligner.getX().matrix().allFinite()) {
         result = MatchFailFinite;
+      } else if (transInfo()<th.min_trans_info
+                 || (Node_::Dim==3 && lambda_r_ratio<th.min_rot_lambda_ratio)) {
+        result = MatchFailDegenerate;
       } else {
+        result=MatchOk;
         pose  = aligner.getX();
         omega = aligner.getPoseHessian();
-        result=MatchOk;
       }
       if (aligner.logStream()) {
         *aligner.logStream() << "MATCH_RESULT| " 
                              << " inlr: " << inlier_ratio
                              << " scr: " << score
+                             << " nscr: " << nscore
                              << " cvr: " << coverage;
         *aligner.logStream() << "| " << MatchLabelResultStr[result] << endl;
       }
@@ -114,8 +132,72 @@ namespace kd_slam {
          << " inl:" << std::setprecision(1) << inlier_ratio * 100.f << "%"
          << " des:" << std::setprecision(3) << desc_distance
          << " scr:" << std::setprecision(3) << score
+         << " nscr:" << std::setprecision(3) << nscore
          << " cov:" << std::setprecision(3) << coverage;
       return os;
+    }
+
+    template <typename Node_>
+    typename FrameMatch_<Node_>::Scalar
+    FrameMatch_<Node_>::nScore(const AlignerBase& aligner, bool stats_mode, int retval) const {
+      if (!stats_mode && aligner.param_inlier_only_max_iterations.constValue()<1)
+        return -1;
+      if (retval<=0 || !stats.num_inliers)
+        return 0; // icp aborted, the match fails on its own
+      const Scalar tau = aligner.param_inlier_only_kernel_threshold.constValue();
+      const Scalar I   = stats.num_inliers;
+      const Scalar n   = stats.inlierRatio() * (Scalar(1) - stats.chi2_kernelized / (I * tau));
+      if (n < Scalar(-1e-4))
+        throw std::runtime_error("FrameMatch::nScore| negative after an inlier-only round, outliers in chi2?");
+      return std::max(n, Scalar(0));
+    }
+
+    // bona solo se er match e' ito bene
+    template <typename Node_>
+    Eigen::Matrix<typename FrameMatch_<Node_>::Scalar, 2, 1>
+    FrameMatch_<Node_>::poseEigenvaluesRatio() const {
+      return eigenvaluesRatio(omega);
+    }
+
+    // smallest eigenvalue of the translational block (information along the weakest direction)
+    template <typename Node_>
+    typename FrameMatch_<Node_>::Scalar
+    FrameMatch_<Node_>::transMinEigenvalue(const PoseHessianType& H) {
+      constexpr int TD=Node_::Dim;
+      using MT=Eigen::Matrix<Scalar, TD, TD>;
+      Eigen::SelfAdjointEigenSolver<MT> et(MT(H.template topLeftCorner<TD,TD>()));
+      auto l=et.eigenvalues();
+      if (! l.allFinite() || l(0)<0)
+        return 0;
+      return l(0);
+    }
+
+    // min/max eigenvalue ratio of the translational and rotational blocks
+    template <typename Node_>
+    Eigen::Matrix<typename FrameMatch_<Node_>::Scalar, 2, 1>
+    FrameMatch_<Node_>::eigenvaluesRatio(const PoseHessianType& omega) {
+      constexpr int N =PerturbationPoseType::RowsAtCompileTime;
+      constexpr int TD=Node_::Dim;
+      constexpr int RD=N-TD;
+      using MT=Eigen::Matrix<Scalar, TD, TD>;
+      using MR=Eigen::Matrix<Scalar, RD, RD>;
+
+      Eigen::Matrix<Scalar, 2, 1> ret=Eigen::Matrix<Scalar, 2, 1>::Zero();
+
+      Eigen::SelfAdjointEigenSolver<MT> et(MT(omega.template topLeftCorner<TD,TD>()));
+      auto lambda_t=et.eigenvalues();
+      if (! lambda_t.allFinite() || lambda_t(0)<0)
+        return ret;
+      
+      Eigen::SelfAdjointEigenSolver<MR> er(MR(omega.template 
+                                              bottomRightCorner<RD,RD>()));
+      auto lambda_r=er.eigenvalues();
+      if (! lambda_r.allFinite() || lambda_r(0)<0)
+        return ret;
+
+      ret(0)=lambda_t(0)/lambda_t(TD-1);
+      ret(1)=lambda_r(0)/lambda_r(RD-1);
+      return ret;
     }
 
   } // namespace slam

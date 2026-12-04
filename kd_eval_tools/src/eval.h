@@ -29,6 +29,9 @@ inline ResultItem poseError2(const Isometry3f& a,
                      b};
 };
 
+using RelationMap = std::map<std::pair<double,double>,
+                          Eigen::Isometry3f>;
+
 inline std::ostream& operator << (std::ostream& os, const Eigen::Isometry3f& iso) {
   os << iso.translation().transpose() << " "
      << Eigen::Quaternionf(iso.linear()).coeffs().transpose();
@@ -62,13 +65,16 @@ struct TrajectoryEvaluator {
   Trajectory gt_loaded;
   Trajectory gt;
   Trajectory ev;
+  RelationMap gt_rels_odom, gt_rels_loop;
   double align_stretch=std::numeric_limits<double>::max();
   bool disable_bench=false;
   bool interpolate_on=false;
   std::string ev_raw_filename;
   std::string gt_filename;
+  float rel_range=2.;
+  double ev_ts_shift=0; // [claudio] added to every ev stamp at load (sensor stamp vs gt reference)
   ResultMap ate, rpe, le;
-
+  RelationMap relodom_e, relloop_e;
 };
 
 bool eval(Eigen::Vector2f& dest_ate,

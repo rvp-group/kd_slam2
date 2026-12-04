@@ -15,7 +15,7 @@ namespace kd_slam {
   TreeLoader_<NodeType_>::getFrame(const std::string& topic,
                                    uint64_t offset,
                                    uint64_t stamp_ns) {
-    auto reader = param_reader.value();
+    auto reader = param_reader.constValue();
     if (!reader) return nullptr;
     if (!reader->isOpen()) reader->open();
     auto anon_msg = reader->readOne(topic, offset, stamp_ns);
@@ -31,29 +31,34 @@ namespace kd_slam {
   std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
   TreeLoader_<NodeType_>::fromInternalCloudMsg(std::shared_ptr<Message_<TreeLoader_<NodeType_>::InternalCloudData>> msg) {
     using namespace std;
+    using PointType = typename NodeType_::PointType;
     double ts = msg->header.stamp_ns * 1e-9;
-    auto generator = param_generator.value();
-    auto writer    = param_writer.value();
+    auto generator = param_generator.constValue();
+    auto writer    = param_writer.constValue();
 
     auto& pts = msg->points;
     if (pts.empty()) return nullptr;
     if (on_cloud) on_cloud(pts, ts);
     if (!generator) return nullptr; 
-    auto t0 = utils::getNow();
-    auto tree_cpu = generator->makeTree(pts);
-    t_tree = utils::getDurationMs(t0);
-    t_tree_cum+=t_tree;
-    if (!tree_cpu) return nullptr;
     auto frame        = std::make_shared<FrameTree>();
     frame->ts         = ts;
     frame->stamp_ns   = msg->log_stamp_ns;
     frame->bag_offset = msg->file_offset;
+    frame->points     = std::make_shared<std::vector<PointType>>(msg->points);
+    auto t0 = utils::getNow();
+    auto tree_cpu = generator->makeTree(*frame->points);
+    t_tree = utils::getDurationMs(t0);
+    t_tree_cum+=t_tree;
+    if (!tree_cpu) return nullptr;
     frame->tree       = tree_cpu;
     frame->topic      = msg->topic;
+    frame->normals    = std::make_shared<std::vector<VectorType>>();
+    tree_cpu->getNormals(*frame->normals);
+
     if (writer) {
       Message_<TreeDataType> wrapped;
       static_cast<TreeDataType&>(wrapped) = toMessage(*tree_cpu, msg->header, msg->topic);
-      writer->write(param_out_topic.value(), msg->header.stamp_ns, wrapped);
+      writer->write(param_out_topic.constValue(), msg->header.stamp_ns, wrapped);
     }
     return frame;
   }
@@ -62,10 +67,12 @@ namespace kd_slam {
   std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
   TreeLoader_<NodeType_>::fromCloudMsg(std::shared_ptr<Message_<PointCloudDataType>> msg) {
     using namespace std;
+    using PointType = typename NodeType_::PointType;
+
     double ts = msg->header.stamp_ns * 1e-9;
-    auto voxelizer = param_voxelizer.value();
-    auto generator = param_generator.value();
-    auto writer    = param_writer.value();
+    auto voxelizer = param_voxelizer.constValue();
+    auto generator = param_generator.constValue();
+    auto writer    = param_writer.constValue();
 
     auto pts = toPointsVector<PointTraits>(static_cast<const PointCloudDataType&>(*msg), -1);
     if (pts.empty()) return nullptr;
@@ -83,21 +90,25 @@ namespace kd_slam {
     if (on_cloud) on_cloud(pts, ts);
     if (!generator) return nullptr; 
     t0 = utils::getNow();
-    auto tree_cpu = generator->makeTree(pts);
-    t_tree += utils::getDurationMs(t0);
-    t_tree_cum += t_tree;
     
-    if (!tree_cpu) return nullptr;
     auto frame        = std::make_shared<FrameTree>();
     frame->ts         = ts;
     frame->stamp_ns   = msg->log_stamp_ns;
     frame->bag_offset = msg->file_offset;
-    frame->tree       = tree_cpu;
     frame->topic      = msg->topic;
+    frame->points     = std::make_shared<std::vector<PointType>>(pts);
+    frame->normals    = std::make_shared<std::vector<VectorType>>();
+    auto tree_cpu = generator->makeTree(*frame->points);
+    t_tree += utils::getDurationMs(t0);
+    t_tree_cum += t_tree;
+    if (!tree_cpu) return nullptr;
+    frame->tree       = tree_cpu;
+
+    tree_cpu->getNormals(*frame->normals);
     if (writer) {
       Message_<TreeDataType> wrapped;
       static_cast<TreeDataType&>(wrapped) = toMessage(*tree_cpu, msg->header, msg->topic);
-      writer->write(param_out_topic.value(), msg->header.stamp_ns, wrapped);
+      writer->write(param_out_topic.constValue(), msg->header.stamp_ns, wrapped);
     }
     return frame;
   }
@@ -151,12 +162,12 @@ namespace kd_slam {
   void TreeLoader_<NodeType_>::run(bool rn) {
     _tf_lidar_warning=false;
     _tf_imu_warning=false;
-    auto reader = param_reader.value();
+    auto reader = param_reader.constValue();
     if (auto epub=std::dynamic_pointer_cast<event::EventPublisher>(reader)) {
       epub->event_sinks=event_sinks;
     }
 
-    auto writer = param_writer.value();
+    auto writer = param_writer.constValue();
     if (!reader) {
       std::cerr << "[TreeLoader_] no reader configured\n";
       return;
@@ -195,7 +206,7 @@ namespace kd_slam {
   template <typename NodeType_>
   void TreeLoader_<NodeType_>::_reader_runner(){
     pthread_setname_np(pthread_self(), "reader");
-    auto reader  = param_reader.value();
+    auto reader  = param_reader.constValue();
     t_read_cum=0;
     t_read_msg=0;
     while (reader->isGood()) {
@@ -215,7 +226,7 @@ namespace kd_slam {
   void TreeLoader_<NodeType_>::applyVerticalAngleCorrection(std::vector<typename PointTraits::PointType>& pts) {
     using VectorType=typename NodeType_::VectorType;
     if constexpr(Dim==3) {
-      Scalar pitch_correction=param_vertical_angle_offset_deg.value();
+      Scalar pitch_correction=param_vertical_angle_offset_deg.constValue();
       if (pitch_correction!=0) {
         pitch_correction*=M_PI/180.f;
         for (auto& pt: pts) {
@@ -237,7 +248,7 @@ namespace kd_slam {
     pthread_setname_np(pthread_self(), "voxelizer");
 
 
-    auto voxelizer = param_voxelizer.value();
+    auto voxelizer = param_voxelizer.constValue();
     t_vox=0;
     t_vox_cum=0;
     std::shared_ptr<MessageBase> anon_msg;
@@ -270,8 +281,8 @@ namespace kd_slam {
   void TreeLoader_<NodeType_>::_runner() {
     std::thread reader_thread(&TreeLoader_<NodeType_>::_reader_runner, this);
     std::thread voxelizer_thread(&TreeLoader_<NodeType_>::_voxelizer_runner, this);
-    auto writer  = param_writer.value();
-    bool verbose = param_verbose.value();
+    auto writer  = param_writer.constValue();
+    bool verbose = param_verbose.constValue();
 
     int num_clouds = 0, num_trees = 0, num_imus = 0, num_odoms = 0, num_tfs = 0;
     std::map<double, ImuData> imus;

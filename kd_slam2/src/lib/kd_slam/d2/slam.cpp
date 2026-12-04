@@ -16,6 +16,8 @@
 #include "kd_slam/optimizer/optimizer_proc_impl_.h"
 #include "kd_slam/motion_model/const_vel_motion_model_.h"
 #include "kd_slam/motion_model/odometry_motion_model_.h"
+#include "kd_slam/mop/mop_voxel_.h"
+#include "kd_slam/mop/mop_projective_.h"
 
 using namespace std;
 
@@ -24,11 +26,21 @@ namespace kd_slam{
   namespace map {
     template struct MapOwner_<kd_slam::d2::NodeType>;
   }
+
   namespace slam {
     template struct BundlerProc_<kd_slam::map::MapOwner_<kd_slam::d2::NodeType>>;
     template struct SLAMProc_<OptimizerProc_<TrackerProc_<kd_slam::map::MapOwner_<kd_slam::d2::NodeType>>>>;
   }
 
+  namespace mop {
+    // instantiated in mop.cpp
+    extern template struct MopBase_<kd_slam::NodePoint2f>;
+    extern template struct MopVoxel_<kd_slam::NodePoint2f>;
+    extern template struct MopProjective_<kd_slam::NodePoint2f>;
+  }
+  
+  using MopVoxel2D             = mop::MopVoxel_<kd_slam::NodePoint2f>;
+  using MopProjective2D        = mop::MopProjective_<kd_slam::NodePoint2f>;
   using MultiViewICPFactor2D   = map::MultiViewICPFactor_<d2::NodeType>;
   using MultiViewCTICPFactor2D = map::MultiViewCTICPFactor_<d2::NodeType>;
   using VelocityPriorFactor2D  = slam::SLAM2D::SolverVelocityPriorFactor;
@@ -36,7 +48,7 @@ namespace kd_slam{
   using ConstVelMotionModel2D  = slam::ConstVelMotionModel_<slam::TrackerProc_<map::MapOwner_<d2::NodeType>>>;
   template struct slam::ConstVelMotionModel_<slam::TrackerProc_<map::MapOwner_<d2::NodeType>>>;
   using OdometryMotionModel2D = slam::OdometryMotionModel_<slam::TrackerProc_<map::MapOwner_<d2::NodeType>>>;
-
+  
   void registerSLAMTypes2D() {
     using namespace slam;
     solver_registerTypes();
@@ -44,6 +56,8 @@ namespace kd_slam{
     variables_and_factors_2d_registerTypes();
     
     BOSS_REGISTER_CLASS(SLAM2D);
+    BOSS_REGISTER_CLASS(MopVoxel2D);
+    BOSS_REGISTER_CLASS(MopProjective2D);
     BOSS_REGISTER_CLASS(Bundler2D);
     BOSS_REGISTER_CLASS(MultiViewICPFactor2D);
     BOSS_REGISTER_CLASS(MultiViewCTICPFactor2D);

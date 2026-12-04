@@ -18,6 +18,12 @@ namespace kd_slam{
       static constexpr int VelocityVectorDim = 6;
       using VelocityVectorType   = Eigen::Matrix<Scalar, VelocityVectorDim, 1>;
 
+      static constexpr int AnglesDim = 2;
+      using AnglesType = Eigen::Matrix<Scalar,AnglesDim, 1>;
+
+      __CUDA_EXPORT_INLINE__
+      static AnglesType toAngles(const VectorType& v);
+
 
       __CUDA_EXPORT_INLINE__
       static MatrixType skew(const VectorType& v);
@@ -89,6 +95,11 @@ namespace kd_slam{
       static void applyVelocities(const VelocityVectorType& v,
                                   VectorType& mean,
                                   VectorType& direction,
+                                  double dts_mean);
+
+      __CUDA_EXPORT_INLINE__
+      static void applyVelocities(const VelocityVectorType& v,
+                                  VectorType& p,
                                   double dts_mean);
 
       __CUDA_EXPORT_INLINE__

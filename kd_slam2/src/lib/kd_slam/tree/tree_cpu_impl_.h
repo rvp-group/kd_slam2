@@ -195,10 +195,9 @@ namespace kd_slam {
     dest.root_eigenvalues=src.root_eigenvalues;
     dest.root_mean=src.root_mean;
 
-    dest._points_storage=src._points_storage;
     dest._nodes_storage=src._nodes_storage;
-    dest._points_ptr=dest._points_storage ? &(*dest._points_storage)[0] : nullptr;
-    dest._num_points=(dest._points_storage) ? dest._points_storage->size() : 0;
+    dest._points_ptr=nullptr;
+    dest._num_points=0;
     dest._nodes_ptr=&dest._nodes_storage[0];
     dest._num_nodes=dest._nodes_storage.size();
     dest.recomputeLeaves();
@@ -222,6 +221,21 @@ namespace kd_slam {
     if (is_gpu || src->isGPU())
       throw std::runtime_error("cpu only build");
     return src;
+  }
+
+
+  template <typename KDTreeBase_>
+  void TreeCPU_<KDTreeBase_>::getNormals(std::vector<VectorType>& normals) const {
+    normals.resize(_num_points);
+    std::fill(normals.begin(), normals.end(), VectorType::Zero());
+    for (size_t i=0; i<_num_leaves; ++i) {
+      const auto &l=this->_nodes_ptr[_leaves_indices_ptr[i]];
+      if (! l.hasNormal())
+        continue;
+      for (size_t k=l._idx_start; k<l._idx_end; ++k){
+        normals[k]=l._direction;
+      }
+    }
   }
 
 } // namespace kd_slam

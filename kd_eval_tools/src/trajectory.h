@@ -42,6 +42,8 @@ struct Trajectory: public std::map<double, Isometry3f> {
   void applyTransform(const Eigen::Transform<float, 3, Eigen::Affine>& t);
   
   Trajectory clipRange(double ts_start, double ts_end) const;
+
+  Trajectory subsample(float step) const;
   
   using DoublePair=std::pair<double, double>;
   struct DoublePairCompare{

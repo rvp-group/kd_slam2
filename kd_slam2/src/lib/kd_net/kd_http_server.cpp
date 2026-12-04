@@ -17,6 +17,29 @@ namespace kd_slam {
     return os;
   }
 
+  // one indented line per candidate, shared by the loop search and the reloc
+  void printMatches(std::ostream& os, const std::vector<LoopMatch>& matches) {
+    for (const auto& m : matches) {
+      os << "\t (ref: " << m.ref
+         << fixed << setprecision(1)
+         << " chi: " << m.chi2_spatial
+         << " dst: " << m.descriptor_distance
+         << " ang: " << m.rotation_delta*(180.f/M_PI)
+         << " trs: " << m.translation_delta
+         << " scr: " << m.score
+         << " nscr: " << setprecision(3) << m.nscore << setprecision(1)
+         << " cov[%]: " << m.coverage*100
+         << " ovp[%]: " << m.overlap*100
+         << " inl: " << m.inlier_ratio * 100
+         << setprecision(3)
+         << " lt: " << m.lambda_t
+         << " it: " << m.info_t
+         << " lr: " << m.lambda_r
+         << " res: " << MatchLabelResultStr[m.match_result]
+         << ") " << endl;
+    }
+  }
+
   std::string sseChunk(const std::string& event, const std::string& text, bool split=false) {
     std::string preamble = "event: " + event + "\n";
     std::string out;
@@ -49,19 +72,23 @@ namespace kd_slam {
     using EvReloc = EventRelocalize;
     using EvProc  = EventFrameProcessed;
     using EvTree  = EventLoadTree;
+    using EvMop  =  EventMop;
     using EvVel   = EventVelocity_<NodeType_>;
 
     dispatcher->registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
       if (ev->reason==FrameAddedPlaceholder
           || ev->reason==FrameAddedDeskew)
         return;
-      
       ev->print(latest(os_hud["frame"]));
       os_hud["frame"] << endl;
     });
     dispatcher->registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
       ev->print(latest(os_hud["odom"]));
       os_hud["odom"] << endl;
+    });
+    dispatcher->registerCallback<EvMop>([this](std::shared_ptr<EvMop> ev) {
+      ev->print(latest(os_hud["mop"]));
+      os_hud["mop"] << endl;
     });
     // predicted and correction in separate blocks, latest of each
     dispatcher->registerCallback<EvVel>([this](std::shared_ptr<EvVel> ev) {
@@ -91,20 +118,8 @@ namespace kd_slam {
     });
     dispatcher->registerCallback<EvLoop>([this](std::shared_ptr<EvLoop> ev){
       if (ev->matches.size()) {
-        os_log << "[Loop] ";
-        for (const auto& m : ev->matches) {
-          os_log << "\t (ref: " << m.ref
-                 << fixed << setprecision(1)
-                 << " chi: " << m.chi2_spatial
-                 << " dst: " << m.descriptor_distance
-                 << " ang: " << m.rotation_delta*(180.f/M_PI)
-                 << " trs: " << m.translation_delta
-                 << " scr: " << m.score
-                 << " cov[%]: " << m.coverage*100
-                 << " inl: " << m.inlier_ratio * 100
-                 << " res: " << MatchLabelResultStr[m.match_result]
-                 << ") " << endl;
-        }
+        os_log << "[Loop] " << fixed << setprecision(5) << ev->ts << endl;
+        printMatches(os_log, ev->matches);
       }
     });
 
@@ -125,8 +140,12 @@ namespace kd_slam {
     });
     
     dispatcher->registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
+      // only the current kf, no real candidate: nothing to show
+      if (ev->matches.empty())
+        return;
       ev->print(os_log);
       os_log << endl;
+      printMatches(os_log, ev->matches);
     });
     
     dispatcher->on_unknown_event=[this](EventBasePtr ev){

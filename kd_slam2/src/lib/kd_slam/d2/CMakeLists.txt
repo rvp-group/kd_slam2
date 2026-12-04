@@ -15,6 +15,7 @@ target_link_libraries(kd_slam_scanner_2d kd_slam_icp_2d)
 add_library(kd_slam_slam_2d
             SHARED
             slam.cpp
+            mop.cpp
             instances_cpu.cpp)
 
 target_link_libraries(kd_slam_slam_2d
