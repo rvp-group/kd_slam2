@@ -1,5 +1,8 @@
 # Changelog
 
+## v2.6.1
+Added report
+
 ## v2.6
 ### Algo
 - Two-level gating: a match enters the graph only if it passes
