@@ -45,7 +45,7 @@ Set them with `confviz -c <config_file>`.
 
 ```bash
 kd_slam \
-    -c $KD_SLAM_CONFIGS/kd_slam_cticp_handheld_os0-1024.conf \
+    -c $KD_SLAM_CONFIGS/kd_slam_os0-1024.conf \
     -r $KD_SLAM_CONFIGS/r_squeeze.conf \
     -i $KD_SLAM_TEST/<dataset>/bags/<seq>.boss \
     -om $KD_SLAM_TEST/results/<seq>/<seq>_cticp \
@@ -54,8 +54,17 @@ kd_slam \
     -g
 ```
 `-r r_squeeze.conf` reads the squeezed sequence (see [Ingesting the data](INGESTING.md)).
-Use `kd_slam_cticp_drive_os1-64.conf` for `campus_train0` and all VBR drive sequences (campus, ciampino),
-`kd_slam_cticp_handheld_os0-1024.conf` for all the rest: Newer College, VBR handheld, and the FusionPortable sequences we tested.
+One config per sensor setup, each with a `_mop` variant (dynamics removal):
+
+| sequences | config | with mop |
+|---|---|---|
+| VBR handheld (`diag_train0`) | `kd_slam_os0-1024.conf` | `kd_slam_os0-1024_mop.conf` |
+| Newer College | `kd_slam_os0-1024_nc.conf` | `kd_slam_os0-1024_mop_nc.conf` |
+| VBR drive (`campus_train0`, campus, ciampino) | `kd_slam_os1-64_vbr.conf` | `kd_slam_os1-64_mop_vbr.conf` |
+| FusionPortable | `kd_slam_os0-1024.conf` | `kd_slam_os1-128_mop.conf` |
+
+`_nc` is the VBR handheld config plus the vertical angle offset of the Newer College OS0.
+`os1-128_mop` is `os0-1024_mop` with the field of view and range image parameters of the OS1-128.
 `-g` opens the viewer (press Space to start); drop it to run headless, add `-web` for HUD and log in a browser.
 Outputs: `<prefix>_map.boss` (map), `<prefix>.kf` (keyframes), `<prefix>.tum` (trajectory).
 
@@ -69,9 +78,11 @@ kd_bundler \
     -g
 ```
 Use `kd_bundle_drive.conf` for the VBR drive sequences.
+The bundler also writes the map as PLY (one point per leaf, mean and normal, world frame) to `<output map>.ply`.
 `-g` opens the viewer: press `B` for a rigid bundle pass, then `C` for a CT-ICP pass. Add `-web` for HUD and log in a browser.
 
-Headless: drop `-g`, run a rigid bundle (`-b`), then a CT-ICP bundle (`-cb`) on its output:
+Headless: drop `-g`, run a rigid bundle (`-b`), then a CT-ICP bundle (`-cb`) on its output.
+`-nr <n>` repeats the bundle n times (default 1; the batch scripts use 3 for the rigid one).
 
 ```bash
 kd_bundler -c $KD_SLAM_CONFIGS/kd_bundle_handheld.conf \

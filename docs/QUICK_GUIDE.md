@@ -8,7 +8,7 @@
 | `kd_translator` | converts between formats (ouster udp dump/rosbag2/boss) and squeezes Ouster clouds, from a bag or a boss (see [Ingesting](INGESTING.md)) |
 | `kd_converter` | preprocess a raw bag into a tree bag (run once per sequence) |
 | `kd_slam` | run SLAM on any source, live included (see [Ingesting](INGESTING.md)); outputs map, keyframes, and TUM trajectory |
-| `kd_bundler` | load a map, run bundle adjustment, write a refined map |
+| `kd_bundler` | load a map, run bundle adjustment, write a refined map (and its `.ply`) |
 | `kd_map_replay` | replay keyframes through a map to extract a final TUM trajectory |
 | `traj_compare` | compute ATE/RPE against a ground-truth TUM file |
 | `devserver` | device server (ouster, cameras, gps), records raw dumps |
@@ -45,7 +45,7 @@ it and can be opened and modified from it.
 After sourcing the setup script, launch it with:
 
 ```bash
-confviz -c $KD_SLAM_CONFIGS/kd_slam_icp_drive_os1-64.conf
+confviz -c $KD_SLAM_CONFIGS/kd_slam_os1-64_vbr.conf
 ```
 
 ## Viewer

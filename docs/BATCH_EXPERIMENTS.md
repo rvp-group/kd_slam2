@@ -43,31 +43,28 @@ Override `TOPICS` if your sensor uses different topic names
 
 Precomputed trees are optional but recommended: they compress the bags
 and remove the bag-reading bottleneck.
-Generate them once with `scripts/kd_runme.sh slam_icp convert`.
+Generate them once with `SLAM_CONF=<slam config> scripts/kd_runme.sh slam_icp convert`.
 
 ---
 
 ## Run
 
+`kd_runme.sh` has no default config: pass `SLAM_CONF` (and `BUNDLE_CONF` for the `_ba` variants).
+
 ```bash
 source ~/kd_slam_setup.bash
-scripts/kd_runme.sh slam_icp          # VBR (default)
-scripts/kd_runme.sh slam_icp eval
-
-# KITTI: one-time dataset prep
-scripts/kitti2standard.sh
-# then
-DATASET=$KD_SLAM_TEST/kitti/dataset \
-SEQUENCES="00 01 02 03 04 05 06 07 08 09 10" \
-SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_drive_hdl-64.conf \
-scripts/kd_runme.sh slam_icp
+SEQUENCES="diag_train0 spagna_train0" \
+SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_os0-1024.conf \
+BUNDLE_CONF=$KD_SLAM_CONFIGS/kd_bundle_handheld.conf \
+scripts/kd_runme.sh slam_cticp_ba run
+scripts/kd_runme.sh slam_cticp_ba eval
 ```
 
-VBR has two sensor types: OS1 (drive) and OS0 (handheld).
-The default config is drive; override for handheld sequences (diag, colosseo, pincio, spagna):
+`scripts/run_all.sh` runs slam, bundle and eval on Newer College, KITTI, VBR handheld and VBR drive,
+one block per dataset with its configs (see the table in the [quick start](QUICK_START.md);
+KITTI uses `kd_slam_hdl-64_rect.conf` with `kd_bundle_drive.conf`).
+`MOP=_mop` switches to the mop configs, `CPU=_cpu` to the CPU ones; comment out the blocks you don't need.
 
-```bash
-SEQUENCES=spagna_train0 SLAM_CONF=$KD_SLAM_CONFIGS/kd_slam_icp_handheld_os0-1024.conf scripts/kd_runme.sh slam_icp
-```
+KITTI needs a one-time dataset prep: `scripts/kitti2standard.sh`.
 
 See `scripts/kd_runme.sh` for the full variant and phase list.

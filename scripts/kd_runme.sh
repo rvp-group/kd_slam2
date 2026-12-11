@@ -16,17 +16,15 @@
 #   SEQUENCES -- space-separated sequence list
 #
 # Config control:
-#   CONFIGS   -- config directory
-#   SLAM_CONF -- override slam config for all sequences
-#   SLAM_CONF_HANDHELD -- default: kd_slam_<mode>_handheld_os0-1024.conf
-#   SLAM_CONF_DRIVE    -- default: kd_slam_<mode>_drive_os1-64.conf
-#   BUNDLE_CONF -- override bundle config
+#   SLAM_CONF   -- slam config, required by convert and run (no default)
+#   BUNDLE_CONF -- bundle config, required by the ba variants (no default)
 #   READER_CONF -- optional reader config passed with -r (e.g. r_bag.conf for mcap)
+#   see run_all.sh for one block per dataset
 
 set -e
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
@@ -40,7 +38,6 @@ fi
 
 _WS=${KD_SLAM_ROS_WORKSPACE_INSTALL:-~/ws/install}
 INSTALL=${INSTALL:-$_WS/kd_slam2}
-CONFIGS=${CONFIGS:-${KD_SLAM_CONFIGS:-$(dirname "$0")/../kd_slam2/configs}}
 _KD=${KD_SLAM_TEST:-~/kd_slam}
 DATASET=${DATASET:-$_KD/vbr}
 BAGS=${BAGS:-$DATASET/bags}
@@ -73,12 +70,6 @@ esac
 
 [ "$PHASE" = "convert" ] && STAGE=convert
 
-# configs (override with SLAM_CONF / BUNDLE_CONF env vars)
-SLAM_CONF_DRIVE=${SLAM_CONF_DRIVE:-$CONFIGS/kd_slam_${SLAM_MODE}_drive_os1-64.conf}
-SLAM_CONF_HANDHELD=${SLAM_CONF_HANDHELD:-$CONFIGS/kd_slam_${SLAM_MODE}_handheld_os0-1024.conf}
-BUNDLE_CONF_DRIVE=${BUNDLE_CONF:-$CONFIGS/kd_bundle_drive.conf}
-BUNDLE_CONF_HANDHELD=${BUNDLE_CONF:-$CONFIGS/kd_bundle_handheld.conf}
-
 # ---------- map naming ----------
 slam_map()  { echo "${RESULTS}/$1/$1_${SLAM_MODE}"; }
 ba_map()    { echo "${RESULTS}/$1/$1_${SLAM_MODE}_ba"; }
@@ -92,14 +83,7 @@ run_convert() {
   local out=$BAGS/${seq}_tree
   [ -d "$bag" ] || { echo "SKIP $seq: bag not found at $bag"; return; }
   [ -d "$out" ] && { echo "SKIP $seq: $out already exists"; return; }
-  local conf
-  if [ -n "$SLAM_CONF" ]; then
-    conf=$SLAM_CONF
-  elif is_handheld $seq; then
-    conf=$SLAM_CONF_HANDHELD
-  else
-    conf=$SLAM_CONF_DRIVE
-  fi
+  local conf=${SLAM_CONF:?SLAM_CONF not set}
   echo "=== seq $seq: converting ==="
   $CONVERTER -c $conf -i $bag -o $out 2>&1 | tee $BAGS/${seq}_convert.log
 }
@@ -107,13 +91,6 @@ run_convert() {
 delete_map() {
   rm -f "${1}_map.boss" "${1}_map.mcap"
   rm -rf "${1}_map_kd"
-}
-
-is_handheld() {
-  case $1 in
-    diag_*|colosseo_*|pincio_*|spagna_*|cloister*|math_hard*|mine_hard*|park*|quad_hard*|stairs*) return 0 ;;
-    *) return 1 ;;
-  esac
 }
 
 # [claudio] VBR gt is referenced to mid-scan: shift the estimate by half a sensor period
@@ -131,7 +108,7 @@ run_slam() {
   local seq=$1
   local tree=$BAGS/${seq}_tree
   local bag=$BAGS/$seq
-  local conf input
+  local conf=${SLAM_CONF:?SLAM_CONF not set} input
   if [ -d "$tree" ]; then
     input=$tree
   elif [ -d "$bag" ]; then
@@ -141,16 +118,6 @@ run_slam() {
   else
     echo "SKIP $seq: no tree, bag or boss found"; return
   fi
-  if [ -z "$SLAM_CONF" ]; then
-    if is_handheld $seq; then
-      conf=$SLAM_CONF_HANDHELD
-    else
-      conf=$SLAM_CONF_DRIVE
-    fi
-  else
-    conf=$SLAM_CONF
-  fi
-
   local out=$RESULTS/$seq
   mkdir -p $out
   delete_map $(slam_map $seq)
@@ -167,13 +134,13 @@ run_ba() {
   local seq=$1
   local in=$(slam_map $seq)
   local out=$(ba_map $seq)
-  local bconf=$(is_handheld $seq && echo $BUNDLE_CONF_HANDHELD || echo $BUNDLE_CONF_DRIVE)
+  local bconf=${BUNDLE_CONF:?BUNDLE_CONF not set}
   if [ ! -f "${in}_map.boss" ]; then
     echo "SKIP $seq: ${in}_map.boss not found"; return
   fi
   delete_map $out
   echo "=== seq $seq: ICP bundle ==="
-  $LOADER -r 3 -c $bconf -im $in -om $out -b \
+  $LOADER -nr 3 -c $bconf -im $in -om $out -b \
     2>&1 | tee ${RESULTS}/$seq/${seq}_${VARIANT}_ba.log
 }
 
@@ -181,7 +148,7 @@ run_ctba() {
   local seq=$1
   local in=$(ba_map $seq)
   local out=$(ctba_map $seq)
-  local bconf=$(is_handheld $seq && echo $BUNDLE_CONF_HANDHELD || echo $BUNDLE_CONF_DRIVE)
+  local bconf=${BUNDLE_CONF:?BUNDLE_CONF not set}
   if [ ! -f "${in}_map.boss" ]; then
     echo "SKIP $seq: ${in}_map.boss not found"; return
   fi

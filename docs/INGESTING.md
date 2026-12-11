@@ -31,7 +31,7 @@ kd_slam -c $KD_SLAM_CONFIGS/<pipeline>.conf -r $KD_SLAM_CONFIGS/r_<source>.conf 
 
 ```bash
 confviz -c $KD_SLAM_CONFIGS/r_ouster.conf   # set OusterSensor host = sensor IP
-kd_slam -c $KD_SLAM_CONFIGS/kd_slam_cticp_handheld_os0-1024.conf -r $KD_SLAM_CONFIGS/r_ouster.conf -g
+kd_slam -c $KD_SLAM_CONFIGS/kd_slam_os0-1024.conf -r $KD_SLAM_CONFIGS/r_ouster.conf -g
 ```
 
 In the `OusterSensor`, `lidar_mode` empty leaves the sensor as configured; `udp_dest` empty uses

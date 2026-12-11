@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.6.2 (not tagged)
+### Scripts
+- kd_runme.sh: no default configs, SLAM_CONF (and BUNDLE_CONF for the _ba variants) must be set
+- run_all.sh: one block per dataset (NC, KITTI, VBR handheld, VBR drive) with explicit configs;
+  MOP=_mop / CPU=_cpu switch the config variants
+### Apps
+- kd_bundler: rounds flag renamed from -r to -nr (-r is the reader in kd_slam)
+### Docs
+- quick start, quick guide, ingesting, batch experiments: config names updated to the v2.6 set,
+  config table per dataset, bundler PLY output and -nr
+
 ## v2.6.1
 Added report
 

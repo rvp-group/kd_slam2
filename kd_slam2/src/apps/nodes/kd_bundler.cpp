@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
   ArgumentString a_output_map(&cmd, "om", "output-map", "output map filename",           "");
   ArgumentFlag   a_bundle    (&cmd, "b",  "bundle",     "run ICP bundle adjustment");
   ArgumentFlag   a_ct_bundle (&cmd, "cb", "ct-bundle",  "run CT-ICP bundle adjustment"); 
-  ArgumentInt    a_rounds    (&cmd, "r", "rounds",  "run n iterations", 1); 
+  ArgumentInt    a_rounds    (&cmd, "nr", "rounds",  "run n iterations", 1); 
   ArgumentFlag   a_web          (&cmd, "web",    "web-server",   "http for controlling the thing");
   cmd.parse();
   cmd.summary();
