@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.6.2 (not tagged)
+## v2.6.2
 ### Scripts
 - kd_runme.sh: no default configs, SLAM_CONF (and BUNDLE_CONF for the _ba variants) must be set
 - run_all.sh: one block per dataset (NC, KITTI, VBR handheld, VBR drive) with explicit configs;
