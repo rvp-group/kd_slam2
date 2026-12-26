@@ -168,7 +168,8 @@ namespace kd_slam {
       if (idx>=_num_nodes)
         throw std::runtime_error("leaves indices out of bounds");
       auto n=  use_vel ? _nodes_ptr[idx].applyVelocities(v) : _nodes_ptr[idx];
-      VPoint vp={n._mean, n._direction, {0,0,0,0}};
+      uint32_t support_size=n._idx_end-n._idx_start;
+      VPoint vp={n._mean, n._direction, {0,0,0,0}, support_size};
       ret.push_back(vp);
     }
     return ret;

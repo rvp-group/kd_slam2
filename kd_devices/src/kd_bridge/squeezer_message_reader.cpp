@@ -1,5 +1,5 @@
 #include "kd_bridge/squeezer_message_reader.h"
-#include "kd_bridge/ouster_cloud_data.h"
+#include "kd_io/slam_message_data.h"
 #include "ouster/ouster_calib.h"
 #include <algorithm>
 #include <cmath>
@@ -141,7 +141,8 @@ namespace kd_devices {
 
   std::shared_ptr<MessageBase> SqueezerMessageReader::readOne(const std::string& topic,
                                                               uint64_t offset,
-                                                              uint64_t stamp_ns) {
+                                                              uint64_t stamp_ns,
+                                                              uint64_t stamp_tol_ns) {
     throw std::runtime_error("SqueezerMessageReader: no readOne by topic");
     return nullptr;
   }

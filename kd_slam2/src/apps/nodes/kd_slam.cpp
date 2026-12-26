@@ -41,7 +41,6 @@ static int run(const std::string&        proc_config,
   using namespace std;
   using ProcType        = typename AppTraits::ProcType;
   using LoaderType      = typename AppTraits::LoaderType;
-  using FrameTree       = typename AppTraits::FrameTree;
   using StateWriterType = typename AppTraits::StateWriterType;
   using TUMWriterType   = typename AppTraits::TUMWriterType;
   PropertyContainerManager manager;
@@ -81,23 +80,21 @@ static int run(const std::string&        proc_config,
     reader->param_bag_path.setValue(a_input.value());
   } 
 
-  FrameQueueBounded queue(4);
+  using QueueType = FrameQueueBounded_<typename AppTraits::NodeType>;  // [claudio/gg]
+  QueueType queue(4);
   producer->setFrameQueue(queue);
 
   KDAppRunner_<AppTraits> runner;
   runner.on_map_save = [&]() {
     if (a_output_map.isSet() && !a_output_map.value().empty())
-      saveMap(a_output_map.value(), *proc->map());
+      proc->map()->write(a_output_map.value());
   };
 
   list<event::EventSinkPtr> sinks;
-  std::shared_ptr<KDHttpServer> web_server;
+  std::shared_ptr<KDHttpServer_<typename ProcType::NodeType>> web_server;
   if (a_web) {
-    web_server.reset(new KDHttpServer);
+    web_server.reset(new KDHttpServer_<typename ProcType::NodeType>);
     web_server->runnable=proc.get();
-    auto collector=std::make_shared<kd_slam::map::MapFrameCollector_<typename ProcType::NodeType>>();
-    web_server->event_queue.event_sinks.push_back(collector);
-    collector->keep_geometry=true;
     sinks.push_back(web_server);
     
   }
@@ -146,7 +143,7 @@ static int run(const std::string&        proc_config,
         first_frame=true;
         reset_requested=false;
       }
-      FrameQueueBounded::ItemType frame;
+      typename QueueType::ItemType frame;
       if (!queue.pop(frame)) {
         proc->push(frame);
         break;
@@ -158,10 +155,9 @@ static int run(const std::string&        proc_config,
           proc->run(true);
         first_frame=false;
       }
-      auto ft = dynamic_pointer_cast<FrameTree>(frame);
-      if (!ft || !ft->tree)
+      if (!frame || !frame->tree)  // [claudio/gg] er cast e' morto, viva er payload
         continue;
-      proc->push(ft);
+      proc->push(frame);
     }
     proc->printLoopStats(cerr);
   };

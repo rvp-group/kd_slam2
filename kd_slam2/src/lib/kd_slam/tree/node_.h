@@ -103,12 +103,13 @@ struct Node_: std::conditional_t<Traits_::HasTimestamp, TimestampInfo, EmptyBase
    */
   template <typename LabelPolicy_>
   Node_(PointType* points,
-          NodeType* nodes,
-          std::atomic<int>& idx,
-          const size_t start_range,
-          const size_t end_range,
-          const LabelPolicy_& policy,
-          const typename LabelPolicy_::LabelPolicyMetadata* parent_metadata=0);
+        NodeType* nodes,
+        std::atomic<int>& idx,
+        const size_t start_range,
+        const size_t end_range,
+        const int assigned_idx,
+        const LabelPolicy_& policy,
+        const typename LabelPolicy_::LabelPolicyMetadata* parent_metadata=0);
   
   __CUDA_EXPORT_INLINE__
   NodeType applyVelocities(const VelocityVectorType& v) const;

@@ -13,14 +13,14 @@ add_definitions(-D__host__=/**/ -D__device__=/**/)
 find_package(Eigen3 REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
-find_package(srrg2_core REQUIRED)
-find_package(srrg2_solver REQUIRED)
+find_package(kd_core REQUIRED)
+find_package(kd_solver REQUIRED)
 find_package(kd_slam2 REQUIRED)
 
 include_directories(
   ${EIGEN3_INCLUDE_DIR}
-  ${srrg2_core_INCLUDE_DIRS}
-  ${srrg2_solver_INCLUDE_DIRS}
+  ${kd_core_INCLUDE_DIRS}
+  ${kd_solver_INCLUDE_DIRS}
   ${kd_slam2_INCLUDE_DIRS}
   src
 )

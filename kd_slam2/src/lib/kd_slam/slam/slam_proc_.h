@@ -25,8 +25,7 @@ namespace kd_slam {
       using typename BaseType::ICPStats;
       using typename BaseType::AlignerBase;
       using typename BaseType::TreeBaseType;
-      using typename BaseType::FrameTree;
-      using typename BaseType::FrameTreePtr;
+      using typename BaseType::FramePayloadPtr;  // [claudio/gg]
       using typename BaseType::DescriptorType;
       using typename BaseType::DescriptorExtractor;
       using typename BaseType::DescriptorMatcher;
@@ -46,8 +45,6 @@ namespace kd_slam {
       using typename BaseType::CTICPType;
       using typename BaseType::MultiViewCTICPFactor;
       using typename BaseType::MultiViewCTICPFactorPtr;
-      using typename BaseType::SolverFactorBridge;
-      using typename BaseType::SolverFactorBridgePtr;
       using typename BaseType::SolverVelocityPriorFactor;
       using typename BaseType::EventFrameAdded;
       using typename BaseType::EventOdometry;
@@ -62,14 +59,18 @@ namespace kd_slam {
       using Voxel=kd_slam::Voxel_<typename NodeType::Traits>;
 
 
-      void addFrame(const FrameTreePtr& src) override;
+      void addFrame(const FramePayloadPtr& src) override;
       void reset()        override;
       bool canCompute()   const override;
       bool checkCompute() const override;
       bool isGPU()        const override;
       void syncParams()   override;
       
-      SLAMParams _slam_params;
+      // [cl/gg] li pacchi de soje pe'r match, fatti ar volo dai PARAM
+      MatchThresholds relocalizeThresholds() const;
+      MatchThresholds loopThresholds() const;
+      MatchThresholds factorThresholds() const;
+      MatchThresholds loopFactorThresholds() const;
 
       PARAM(srrg2_core::PropertyFloat, relocalize_max_chi2,          "max chi2 to accept relocalization",             2.f, &_param_changed);
       PARAM(srrg2_core::PropertyInt,   relocalize_max_hops,          "max BFS hops for relocalization (-1=no limit)",  40,   &_param_changed);
@@ -162,7 +163,7 @@ namespace kd_slam {
                            const MatchThresholds& thresholds);
       void onKeyframeChanged(const FramePtr& prev);
       void onCloudAdded(const IsometryType& pose_in_kf);
-      bool relocalize();
+      bool relocalize(const MatchThresholds& thresholds);
       PGOFactorPtr seekLoops();
       PGOFactorPtr makeFactor(FramePtr& from,
                               FramePtr& to,

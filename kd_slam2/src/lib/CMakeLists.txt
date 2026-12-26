@@ -2,14 +2,16 @@ add_subdirectory(kd_io)
 add_subdirectory(kd_slam)
 add_subdirectory(kd_viewer)
 add_subdirectory(kd_net)
+add_subdirectory(kd_tools)
+add_subdirectory(kd_mesh)
 
 add_library(kd_slam_2d_library SHARED
   instances_2d.cpp
 )
 
 target_link_libraries(kd_slam_2d_library PUBLIC
-  ${srrg2_core_LIBRARIES}
-  ${srrg2_solver_LIBRARIES}
+  ${kd_core_LIBRARIES}
+  ${kd_solver_LIBRARIES}
   kd_slam_icp_2d
   kd_slam_slam_2d
   kd_io
@@ -26,8 +28,8 @@ add_library(kd_slam_3d_library SHARED
 )
 
 target_link_libraries(kd_slam_3d_library PUBLIC
-  ${srrg2_core_LIBRARIES}
-  ${srrg2_solver_LIBRARIES}
+  ${kd_core_LIBRARIES}
+  ${kd_solver_LIBRARIES}
   kd_slam_icp_3d
   kd_slam_slam_3d
   kd_io

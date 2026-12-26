@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>kd_solver</name>
+  <version>0.0.0</version>
+  <description>factor graph solver of kd_slam2 (from srrg2_solver)</description>
+  <maintainer email="grisetti@dis.uniroma1.it">giorgio</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>cmake</buildtool_depend>
+  <depend>kd_core</depend>
+
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>

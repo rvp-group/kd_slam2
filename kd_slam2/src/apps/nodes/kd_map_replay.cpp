@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
   srrg2_core::srrgInit(argc, argv);
   srrg2_core::ParseCommandLine cmd(argv, banner);
   srrg2_core::ArgumentString a_kf  (&cmd, "is", "input-state", "input state file (.kf)",                "");
-  srrg2_core::ArgumentString a_map (&cmd, "im", "input-map",   "map prefix (loads <prefix>_map.boss)",  "");
+  srrg2_core::ArgumentString a_map (&cmd, "im", "input-map",   "map file (.boss)",  "");
   srrg2_core::ArgumentString a_tum (&cmd, "ot", "output-tum",  "output TUM trajectory file",            "");
   srrg2_core::ArgumentFlag a_kf_only (&cmd, "kfo", "keyframes-only",  "output only the keyframes");
   srrg2_core::ArgumentFlag   a_2d  (&cmd, "2",  "two-dim",     "use 2D pipeline");
@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  const std::string boss_file = a_map.value() + "_map.boss";
+  const std::string boss_file = a_map.value();  // [cl/gg] nome esplicito, niente piu' _map
 
   if (a_2d.isSet())
     return run<d2::NodeType>(a_kf.value(), boss_file, a_tum.value(), a_kf_only.isSet());

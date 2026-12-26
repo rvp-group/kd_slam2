@@ -1,10 +1,7 @@
 # devices are srrg2 Configurables
 set(DEVICE_LIBS
   kd_slam2::kd_net
-  srrg2_core::srrg2_system_utils_library
-  srrg2_core::srrg2_config_library
-  srrg2_core::srrg2_property_library
-  srrg2_core::srrg2_boss_library
+  kd_core::kd_core
 )
 
 # all the devices and the ouster parser, registered on load
@@ -30,7 +27,6 @@ target_link_libraries(ouread kd_devices)
 add_library(kd_io_ouster SHARED
   kd_bridge/ouster_event.cpp
   kd_bridge/ouster_message_reader.cpp
-  kd_bridge/ouster_cloud_data.cpp
   kd_bridge/ouster_scan_data.cpp
   kd_bridge/squeezer_message_reader.cpp)
 target_link_libraries(kd_io_ouster kd_devices kd_slam2::kd_io kd_slam2::kd_slam_event)

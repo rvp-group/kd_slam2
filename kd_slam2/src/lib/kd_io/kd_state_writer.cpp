@@ -2,12 +2,26 @@
 #include "kd_slam/map/map_frame_collector_impl_.h"
 #include "kd_slam/d2/typedefs.h"
 #include "kd_slam/d3/typedefs.h"
-#include "tum_io.h"
 #include <iomanip>
 
 namespace kd_slam {
   using namespace std;
   
+
+  template <typename IsometryT>
+  static void writeIsometry(std::ostream& os, const IsometryT& T) {
+    os << std::fixed <<  std::setprecision(4);
+    if constexpr (IsometryT::Dim == 3) {
+      Eigen::Quaternionf q(T.linear());
+      const auto& t = T.translation();
+      os << t.x() << " " << t.y() << " " << t.z() << " "
+         << q.x() << " " << q.y() << " " << q.z() << " " << q.w();
+    } else {
+      const auto& t = T.translation();
+      float theta = std::atan2(T.linear()(1,0), T.linear()(0,0));
+      os << t.x() << " " << t.y() << " " << theta;
+    }
+  }
 
   template <typename NodeType_>
   KDStateWriter_<NodeType_>::KDStateWriter_():

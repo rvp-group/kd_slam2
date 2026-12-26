@@ -15,61 +15,37 @@ RUN apt-get update && apt-get install -y curl gnupg && \
         ros-jazzy-sensor-msgs \
         ros-jazzy-tf2 \
         ros-jazzy-tf2-msgs \
-        ros-jazzy-pcl-conversions \
-        ros-jazzy-pcl-ros \
-        ros-jazzy-cv-bridge \
-        ros-jazzy-image-transport \
         ros-jazzy-nav-msgs \
         ros-jazzy-std-msgs \
         ros-jazzy-rosbag2-transport \
         ros-jazzy-rosbag2-storage \
-        ros-jazzy-rcl-interfaces \
-        python3-vcstool \
         python3-colcon-common-extensions
 
 # system deps
 RUN apt-get update && apt-get install -y \
     libeigen3-dev \
-    libopencv-dev \
     libsuitesparse-dev \
     libglfw3-dev \
     libgl-dev \
-    freeglut3-dev \
-    libx11-dev \
-    libxrandr-dev \
-    libxinerama-dev \
-    libxcursor-dev \
-    libxi-dev \
     liblz4-dev \
     libzstd-dev \
-    libqglviewer-dev-qt5 \
     libgl1-mesa-dri \
     mesa-utils \
     cmake \
     build-essential \
     git \
     time \
+    xxd \
     gnuplot \
     emacs
 
 # -------------------------------------------------------------------
-FROM base AS srrg
-
-COPY docker/repos.yml /tmp/repos.yml
-RUN mkdir -p /ws/src && cd /ws/src && vcs import < /tmp/repos.yml
-WORKDIR /ws
-RUN . /opt/ros/jazzy/setup.sh && \
-    colcon build --cmake-args -DEIGEN3_INCLUDE_DIR=/usr/include/eigen3 && \
-    rm -rf /ws/src /ws/build /tmp/repos.yml
-
-# -------------------------------------------------------------------
-FROM srrg AS cpu
+FROM base AS cpu
 
 RUN mkdir -p /ws/src && cd /ws/src && \
     git clone https://github.com/rvp-group/kd_slam2.git
 WORKDIR /ws
 RUN . /opt/ros/jazzy/setup.sh && \
-    . /ws/install/local_setup.sh && \
     colcon build \
         --cmake-args -DHAVE_CUDA=OFF -DEIGEN3_INCLUDE_DIR=/usr/include/eigen3
 RUN echo "source /opt/ros/jazzy/setup.bash" >> /etc/bash.bashrc && \

@@ -20,8 +20,9 @@ struct MessageReader : public srrg2_core::Configurable {
   virtual bool isOpen() const = 0;
   virtual std::shared_ptr<MessageBase> readOne() = 0;
   virtual std::shared_ptr<MessageBase> readOne(const std::string& topic,
-                                               uint64_t offset,
-                                               uint64_t stamp_ns) = 0;
+                                               uint64_t file_offset,
+                                               uint64_t stamp_ns,
+                                               uint64_t stamp_tolerance_ns=1000) = 0;
   // this is to catch the read events and dispatch stats if needed
   virtual void setEventQueue(std::shared_ptr<kd_slam::event::EventQueue> eq);
   

@@ -14,8 +14,6 @@ namespace kd_slam {
       if (!_param_changed)
         return;
       T_::syncParams();
-      _optimizer_params.pgo_chi2_threshold     = param_pgo_chi2_threshold.constValue();
-      _optimizer_params.velocity_prior_info    = param_velocity_prior_info.constValue();
       if (param_solver.constValue() && param_solver.constValue() != _solver) {
         _solver = param_solver.constValue();
         _solver->param_actions.pushBack(_solver_action);
@@ -28,8 +26,7 @@ namespace kd_slam {
       for (auto& [ref, base_frame] : _map->frames()) {
         auto frame = std::dynamic_pointer_cast<Frame>(base_frame);
         if (!frame) continue;
-        if (frame->solver_variable)
-          frame->pose_in_world = frame->solver_variable->estimate();
+        // [cl/gg] la posa nun se copia piu': er Frame E' la variabile. Resta solo la velocita'
         if (frame->solver_velocity)
           frame->velocity = frame->solver_velocity->estimate().template cast<Scalar>();
       }

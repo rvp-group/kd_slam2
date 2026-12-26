@@ -6,7 +6,7 @@
 #include "kd_slam/tree/tree_generator_.h"
 #include "kd_slam/utils/voxelizer_.h"
 #include "kd_slam/frame/frame_queue_base.h"
-#include "kd_slam/frame/frame_tree_.h"
+#include "kd_slam/frame/frame_payload_.h"
 #include "kd_slam/utils/runnable.h"
 #include "kd_slam/event/event.h"
 #include "kd_slam/map/map_event_.h"
@@ -35,7 +35,7 @@ namespace kd_slam {
     using PointTraits         = typename NodeType::Traits;
     using VoxelizerType       = utils::Voxelizer_<PointTraits>;
     using GeneratorType       = TreeGenerator_<NodeType>;
-    using FrameTree           = frame::FrameTree_<NodeType>;
+    using FramePayload        = frame::FramePayload_<NodeType>;  // [claudio/gg] er loader sforna payload, non Frame
     using PointCloudType      = std::vector<typename PointTraits::PointType>;
     using VectorType          = typename NodeType_::VectorType;
     static constexpr int Dim  = NodeType_::Dim;
@@ -59,9 +59,9 @@ namespace kd_slam {
 
     ~TreeLoader_();
 
-    void setFrameQueue(frame::FrameQueueBase& fq) { _frame_queue = &fq; }
+    void setFrameQueue(frame::FrameQueueBase_<NodeType>& fq) { _frame_queue = &fq; }
 
-    std::shared_ptr<FrameTree> getFrame(const std::string& topic,
+    std::shared_ptr<FramePayload> getFrame(const std::string& topic,
                                         uint64_t offset,
                                         uint64_t stamp_ns);
 
@@ -73,7 +73,7 @@ namespace kd_slam {
   protected:
     kd_io::StaticTFBuffer      _tf_buffer;
     std::thread             _runner_thread;
-    frame::FrameQueueBase*  _frame_queue = nullptr;
+    frame::FrameQueueBase_<NodeType>*  _frame_queue = nullptr;
 
     Eigen::Isometry3f  _T_base_lidar    = Eigen::Isometry3f::Identity();
     Eigen::Isometry3f  _T_base_imu      = Eigen::Isometry3f::Identity();
@@ -87,10 +87,13 @@ namespace kd_slam {
 
     void applyVerticalAngleCorrection(std::vector<typename PointTraits::PointType>& pts);
     
-    std::shared_ptr<FrameTree> fromInternalCloudMsg(std::shared_ptr<Message_<InternalCloudData>> msg);
+    std::shared_ptr<FramePayload> fromInternalCloudMsg(std::shared_ptr<Message_<InternalCloudData>> msg);
     
-    std::shared_ptr<FrameTree> fromCloudMsg(std::shared_ptr<Message_<PointCloudDataType>> msg);
-    std::shared_ptr<FrameTree> fromTreeMsg(std::shared_ptr<Message_<TreeDataType>> msg);
+    std::shared_ptr<FramePayload> fromCloudMsg(std::shared_ptr<Message_<PointCloudDataType>> msg);
+    std::shared_ptr<FramePayload> fromTreeMsg(std::shared_ptr<Message_<TreeDataType>> msg);
+
+    std::shared_ptr<Message_<InternalCloudData>> preprocessCloudMsg(const Message_<PointCloudDataType>& msg);
+    
     void _reader_runner();
     void _voxelizer_runner();
     void _runner();

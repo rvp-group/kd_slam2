@@ -51,10 +51,11 @@ struct FlatLeafPolicy_: public CountLeafPolicy_<Node_> {
   }
 
   void fillMetadata(LabelPolicyMetadata& metadata,
-                      NodeType& node,
-                      const PointType* points,
-                      const LabelPolicyMetadata* parent_metadata=0) const {
-    BaseType::fillMetadata(metadata, node, points, parent_metadata);
+                    int idx,
+                    NodeType& node,
+                    const PointType* points,
+                    const LabelPolicyMetadata* parent_metadata=0) const {
+    BaseType::fillMetadata(metadata, idx, node, points, parent_metadata);
     if (parent_metadata && propagate_normal) {
       metadata.propagated_normal=parent_metadata->propagated_normal;
       metadata.has_propagated_normal=parent_metadata->has_propagated_normal;

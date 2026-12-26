@@ -36,8 +36,6 @@ namespace kd_slam {
       using MultiViewCTICPFactorPtr       = typename MapType::MultiViewCTICPFactorPtr;
 
       
-      using SolverFactorBridge            = typename MapType::SolverFactorBridge;
-      using SolverFactorBridgePtr         = std::shared_ptr<SolverFactorBridge>;
       using ICPType                       = typename MapType::MultiViewICPFactor::ICP;
       using CTICPType                     = typename MapType::MultiViewCTICPFactor::CTICP;
       using SolverVelocityPriorFactor     = VelocityPriorFactor_<SolverVelocityVariableType>;
@@ -78,8 +76,6 @@ namespace kd_slam {
       void syncParams() override;
 
       srrg2_solver::Solver* solverPtr() { return _solver.get(); }
-
-      OptimizerParams _optimizer_params;
 
       PARAM(srrg2_core::PropertyConfigurable_<srrg2_solver::Solver>, solver,
             "PGO solver", nullptr, &_param_changed);

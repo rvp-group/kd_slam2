@@ -57,6 +57,28 @@ namespace kd_slam {
 
     template <typename Scalar_>
     __CUDA_EXPORT_INLINE__
+    bool GeometryTraits_<3, Scalar_>::symmetricAxis(VectorType& b, int& k, Scalar& sign,
+                                                    const MatrixType& R, const VectorType& ax, Scalar cos_a) {
+      // [claudio] sotto li 90 gradi ax vince sempre, manco ce provamo
+      if (cos_a >= Scalar_(0))
+        return false;
+      MatrixType B = Scalar_(0.5) * (R + R.transpose());
+      for (int i = 0; i < 3; ++i)
+        B(i,i) -= cos_a;
+      k = 0;
+      for (int i = 1; i < 3; ++i)
+        if (B.col(i).squaredNorm() > B.col(k).squaredNorm())
+          k = i;
+      b = B.col(k);
+      if (Scalar_(0.25) * ax.squaredNorm() >= b.squaredNorm())
+        return false;
+      sign = b.dot(ax) < Scalar_(0) ? Scalar_(-1) : Scalar_(1);
+      b *= sign;
+      return true;
+    }
+
+    template <typename Scalar_>
+    __CUDA_EXPORT_INLINE__
     typename GeometryTraits_<3, Scalar_>::VectorType
     GeometryTraits_<3, Scalar_>::logSO3(const MatrixType& R) {
       Scalar_ cos_a = Scalar_(0.5) * (R.trace() - Scalar_(1));
@@ -65,6 +87,11 @@ namespace kd_slam {
       const VectorType ax{R(2,1)-R(1,2), R(0,2)-R(2,0), R(1,0)-R(0,1)};
       if (angle < Scalar_(1e-7))
         return ax * Scalar_(0.5);
+      VectorType b;
+      int k;
+      Scalar_ sign;
+      if (symmetricAxis(b, k, sign, R, ax, cos_a))
+        return b * (std::atan2(Scalar_(0.5) * ax.norm(), cos_a) / b.norm());
       return ax * (angle / (Scalar_(2) * std::sin(angle)));
     }
     
@@ -90,6 +117,30 @@ namespace kd_slam {
       const VectorType ax{R(2,1)-R(1,2), R(0,2)-R(2,0), R(1,0)-R(0,1)};
       Scalar_ cos_a = Scalar_(0.5) * (R.trace() - Scalar_(1));
       cos_a = std::max(Scalar_(-1), std::min(Scalar_(1), cos_a));
+      VectorType b;
+      int k;
+      Scalar_ sign;
+      if (symmetricAxis(b, k, sign, R, ax, cos_a)) {
+        // [claudio/gg] w = t n, percio' J = n dt + t dn
+        const Scalar_ sin_a  = Scalar_(0.5) * ax.norm();
+        const Scalar_ inv_b  = Scalar_(1) / b.norm();
+        const VectorType n   = b * inv_b;
+        const VectorType hcn = n * (Scalar_(0.5) * cos_a);
+        Eigen::Matrix<Scalar_, 1, 9> dt = Eigen::Matrix<Scalar_, 1, 9>::Zero();
+        dt(5) = hcn(0);  dt(7) = -hcn(0);
+        dt(6) = hcn(1);  dt(2) = -hcn(1);
+        dt(1) = hcn(2);  dt(3) = -hcn(2);
+        JType db = JType::Zero();
+        const Scalar_ h = Scalar_(0.5) * sign;
+        for (int i = 0; i < 3; ++i) {
+          dt(4*i)      -= Scalar_(0.5) * sin_a;
+          db(i, 3*k+i) += h;
+          db(i, 3*i+k) += h;
+          db(k, 4*i)   -= h;
+        }
+        const MatrixType P = MatrixType::Identity() - n * n.transpose();
+        return n * dt + (std::atan2(sin_a, cos_a) * inv_b) * (P * db);
+      }
       const Scalar_ angle = std::acos(cos_a);
       const bool small   = angle < Scalar_(1e-7);
       const Scalar_ f    = small ? Scalar_(0.5) : angle / (Scalar_(2) * std::sin(angle));

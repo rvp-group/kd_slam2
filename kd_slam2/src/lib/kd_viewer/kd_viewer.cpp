@@ -83,10 +83,6 @@ namespace kd_slam {
       if (on_map_save)
         on_map_save();
       return true;
-    case GLFW_KEY_K:
-      if (on_ply_save)
-        on_ply_save();
-      return true;
     case GLFW_KEY_R:
       if (on_reset)
         on_reset();

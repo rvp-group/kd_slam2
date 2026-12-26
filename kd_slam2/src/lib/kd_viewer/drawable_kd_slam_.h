@@ -3,8 +3,8 @@
 #include "drawable_kd_cloud.h"
 #include "line_segments_vbo.h"
 #include "kd_slam/map/map_event_.h"
+#include "kd_slam/map/map_frame_collector_.h"
 #include "kd_slam/event/event_dispatcher.h"
-#include "kd_slam/event/event_queue.h"
 #include "kd_slam/utils/geometry_.h"
 #include <map>
 #include <set>
@@ -20,10 +20,13 @@ namespace kd_slam {
     using namespace kd_slam::map;
     using kd_slam::geometry::toIsometry3f;
     template <typename NodeType_>
+    // [cl/gg] er viewer E' un collector: lo stato (KF, pose, fattori) lo tiene la base, qua resta solo er disegno.
+    // [cl/gg] i callback della base se registrano prima (ctor della base), quindi quanno arriva er nostro lo stato e' gia' aggiornato.
     struct DrawableKDSlam_ :
       public DrawableBase,
-      public event::EventSink {
+      public map::MapFrameCollector_<NodeType_> {
 
+      using BaseType     = map::MapFrameCollector_<NodeType_>;
       using NodeType     = NodeType_;
       using IsometryType = typename NodeType_::IsometryType;
       using VectorType   = typename NodeType_::VectorType;
@@ -37,35 +40,36 @@ namespace kd_slam {
       using EvLoop  = EventLoopSearch;
       using EvReloc = EventRelocalize;
       using EvReset = EventReset;
-      using EvFactChange = EventFactorChanged;
       using VPoint = typename Tree_<NodeType_>::VPoint;
 
-      std::shared_ptr<event::EventDispatcher> dispatcher;
-      std::map<int, DrawableKDCloudPtr> _frames;
-      std::map<int, int> _keyframes;
+      std::map<int, DrawableKDCloudPtr> _clouds;  // [cl/gg] count -> nuvola (oggetti GL, roba solo nostra)
       Eigen::Isometry3f  _camera_pose = Eigen::Isometry3f::Identity();
       DrawableKDCloudPtr _current_cloud;
       int  _current_kf_ref = -1;
       int  _current_count=-1;
       
-      std::map<int, Eigen::Vector3f> _kf_positions;
       DrawableKDCloudPtr keyframeCloud(int ref){
-        auto it=_keyframes.find(ref);
-        if (it==_keyframes.end())
+        auto it=this->_keyframes.find(ref);
+        if (it==this->_keyframes.end())
           return nullptr;
-        return _frames[it->second];
+        auto c=_clouds.find(it->second->count);
+        return c==_clouds.end() ? nullptr : c->second;
       }
-      
-      struct Edge { int from, to; KDFactorType type; bool enabled=true;};
-      std::unordered_map <size_t, Edge> _edges;
+
+      // [cl/gg] posizione der KF dar collector: pe' i KF pose_in_kf e' la globale (EvKF, poi EvPGO)
+      bool kfPosition(int ref, Eigen::Vector3f& p) const {
+        auto it=this->_keyframes.find(ref);
+        if (it==this->_keyframes.end())
+          return false;
+        p=toIsometry3f(it->second->pose_in_kf).translation();
+        return true;
+      }
 
       std::set<int> _local_map_indices;
       std::set<int> _loop_spatial_indices;
       std::set<int> _loop_appearance_indices;
 
       std::unique_ptr<LineSegmentsVBO> _segments;
-      kd_slam::event::EventQueue event_queue;
-      std::deque<kd_slam::event::EventBasePtr> _pending_events;
 
       std::set<int> _rendered_local_map_indices;
       std::set<int> _rendered_loop_spatial_indices;
@@ -160,9 +164,7 @@ namespace kd_slam {
                                      Eigen::Vector3f(1.0, 0.0, 0.0),
                                      Eigen::Vector3f(0.5, 0.5, 0.2) };
 #endif
-      void pushEvent(event::EventBasePtr e) override;
-      void setDone() override;
-      void update() override;
+      void update() override;  // [cl/gg] = drain(): la coda ce l'ha er dispatcher (setCapacity(-1) ner ctor)
     private:
       KDStatus _status=KDStatus::Init;
       std::vector<PointNormal3fKDCloudVBO::PointType> _toVec3f(const std::vector<VPoint>& in) const;

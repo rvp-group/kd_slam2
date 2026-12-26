@@ -19,7 +19,6 @@
 #include "kd_slam/optimizer/optimizer_proc_impl_.h"
 #include "kd_slam/motion_model/hybrid_cvgyro_motion_model_.h"
 #include "kd_slam/motion_model/odometry_motion_model_.h"
-#include "kd_slam/motion_model/ga_motion_model_.h"
 #include "kd_slam/mop/mop_voxel_.h"
 #include "kd_slam/mop/mop_projective_.h"
 
@@ -29,6 +28,7 @@ namespace kd_slam{
   using namespace srrg2_solver;
 
   namespace map {
+    template struct Map_<kd_slam::d3::NodeType>;  // [cl/gg] esplicita: le serializzazioni stanno in map_impl_.h
     template struct MapOwner_<kd_slam::d3::NodeType>;
   }
   
@@ -48,11 +48,12 @@ namespace kd_slam{
   using MopProjective3D        = mop::MopProjective_<kd_slam::NodePoint3f>;
   using MultiViewICPFactor3D   = map::MultiViewICPFactor_<d3::NodeType>;
   using MultiViewCTICPFactor3D = map::MultiViewCTICPFactor_<d3::NodeType>;
+  using KDFrame3D               = map::Map_<d3::NodeType>::Frame;      // [cl/gg] er Frame e' variabile, er pgo e' fattore:
+  using KDPGOFactor3D           = map::Map_<d3::NodeType>::PGOFactor;  // [cl/gg] boss li vole registrati pe' salva' la mappa
   using VelocityPriorFactor3D  = slam::SLAM3D::SolverVelocityPriorFactor;
   using ZeroVelMotionModel3D  = slam::ZeroVelMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
   using ConstVelMotionModel3D  = slam::ConstVelMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
   using HybridCVGyroMotionModel3D        = slam::HybridCVGyroMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
-  using GAMotionModel3D        = slam::GAMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
   using OdometryMotionModel3D  = slam::OdometryMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
   template struct slam::ConstVelMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
   template struct slam::OdometryMotionModel_<slam::TrackerProc_<map::MapOwner_<d3::NodeType>>>;
@@ -69,12 +70,13 @@ namespace kd_slam{
     BOSS_REGISTER_CLASS(Bundler3D);
     BOSS_REGISTER_CLASS(MultiViewICPFactor3D);
     BOSS_REGISTER_CLASS(MultiViewCTICPFactor3D);
+    BOSS_REGISTER_CLASS(KDFrame3D);
+    BOSS_REGISTER_CLASS(KDPGOFactor3D);
     BOSS_REGISTER_CLASS(VelocityPriorFactor3D);
     BOSS_REGISTER_CLASS(ZeroVelMotionModel3D); 
     BOSS_REGISTER_CLASS(ConstVelMotionModel3D);
     BOSS_REGISTER_CLASS(OdometryMotionModel3D);
     BOSS_REGISTER_CLASS(HybridCVGyroMotionModel3D);
-    BOSS_REGISTER_CLASS(GAMotionModel3D);
 
   }
 }

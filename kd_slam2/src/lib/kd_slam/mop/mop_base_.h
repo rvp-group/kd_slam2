@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cmath>
 #include "kd_slam/tree/point_traits_.h"
-#include "kd_slam/frame/frame_tree_.h"
+#include "kd_slam/frame/frame_payload_.h"
 #include "kd_slam/utils/tqueue_.h"
 #include "kd_slam/utils/time_utils.h"
 #include "kd_slam/event/event.h"
@@ -29,10 +29,10 @@ namespace kd_slam {
       using CoordinateType  = Eigen::Matrix<int, Dim-1, 1>;
       using FCoordinateType = Eigen::Matrix<Scalar, Dim-1, 1>;
       using Voxel=Voxel_<PointTraits>;
-      using FrameTreeType  = frame::FrameTree_<NodeType>;
+      using FramePayloadType = frame::FramePayload_<NodeType>;  // [claudio] mop se magna solo er payload, er Frame je lo tiene vivo (aliasing)
 
       struct Job {
-        std::shared_ptr<FrameTreeType> frame=nullptr;
+        std::shared_ptr<FramePayloadType> frame=nullptr;
         IsometryType pose_in_kf=IsometryType::Identity();
       };
       using JobQueue = utils::TQueue_<Job>;
@@ -62,14 +62,14 @@ namespace kd_slam {
       void reset();
      
       // adds a cloud to the the queue. if it is the first, it starts the proc thread
-      void addFrame(std::shared_ptr<FrameTreeType> src,
+      void addFrame(std::shared_ptr<FramePayloadType> src,
                     const IsometryType& pose_in_kf);
 
       // drains the queue, runs a final polish with removal
       // and passes the ownership of the points stored in the lmap to the target ptr if not null
       // returns the delta points (before-after)
-      int64_t closeFrame (std::shared_ptr<FrameTreeType> prev,
-                          std::shared_ptr<FrameTreeType> next); 
+      int64_t closeFrame (std::shared_ptr<FramePayloadType> prev,
+                          std::shared_ptr<FramePayloadType> next); 
 
       void syncParams();
 
@@ -98,14 +98,14 @@ namespace kd_slam {
       void _waitIdle();
 
       // adds a cloud to the the queue. if it is the first, it starts the proc thread
-      void _addFrame(std::shared_ptr<FrameTreeType> src,
+      void _addFrame(std::shared_ptr<FramePayloadType> src,
                     const IsometryType& pose_in_kf);
 
       // drains the queue, runs a final polish with removal
       // and passes the ownership of the points stored in the lmap to the target ptr if not null
       // returns the delta points (before-after)
-      int64_t _closeFrame (std::shared_ptr<FrameTreeType> prev,
-                          std::shared_ptr<FrameTreeType> next); 
+      int64_t _closeFrame (std::shared_ptr<FramePayloadType> prev,
+                          std::shared_ptr<FramePayloadType> next); 
 
       void _clearClouds();
       std::shared_ptr<std::vector<Voxel>> _lmap;
@@ -115,7 +115,7 @@ namespace kd_slam {
                                  const FCoordinateType& amax) = 0;
       mutable bool _params_changed = true;
       std::thread _proc_thread;  // mop thread
-      std::queue<std::shared_ptr<FrameTreeType>> _to_clear;
+      std::queue<std::shared_ptr<FramePayloadType>> _to_clear;
       JobQueue _pending;
       std::mutex mtx;
       int _in_flight=0;

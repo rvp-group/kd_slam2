@@ -178,6 +178,47 @@ void PointCloudXYZTData::deserialize(srrg2_core::ObjectData& odata, IdContext& c
     points=*points_blob;
 }
 
+/*PointXYZTR*/
+
+namespace kd_io {
+  template struct StdVectorBlob_<PointXYZTR>;
+}
+
+using PointXYZTRVectorBlob=kd_io::StdVectorBlob_<PointXYZTR>;
+
+namespace srrg2_core{
+  template struct BLOBReference<kd_io::StdVectorBlob_<PointXYZTR>>;
+}
+
+using PointXYZTRVectorBlobReference=kd_io::StdVectorBlobReference_<PointXYZTR>;
+
+void PointCloudXYZTOrganizedData::serialize(ObjectData& odata, IdContext& context) {
+  auto hdr=new ObjectData;
+  header.serialize(*hdr, context);
+  odata.setField("header", hdr);
+  odata.setInt("rows", rows);
+  odata.setInt("columns", columns);
+  PointXYZTRVectorBlobReference blob_ref;
+  auto blob=new PointXYZTRVectorBlob(points);
+  blob_ref.set(blob);
+  auto blob_data=new ObjectData;
+  blob_ref.serialize(*blob_data, context);
+  odata.setField("points", blob_data);
+}
+
+void PointCloudXYZTOrganizedData::deserialize(ObjectData& odata, IdContext& context) {
+  auto& hdr=odata.getField("header")->getObject();
+  header.deserialize(hdr, context);
+  rows=odata.getInt("rows");
+  columns=odata.getInt("columns");
+  ObjectData& blob_data=odata.getField("points")->getObject();
+  PointXYZTRVectorBlobReference blob_ref;
+  blob_ref.deserialize(blob_data, context);
+  PointXYZTRVectorBlob* points_blob=blob_ref.get();
+  if (points_blob)
+    points=*points_blob;
+}
+
 /*PointCloud2*/
 
 namespace kd_io {
@@ -298,7 +339,7 @@ void KDDescriptorData::deserialize(srrg2_core::ObjectData& odata, IdContext& con
 
 /* Tree2f*/
 
-namespace kd_io {
+namespace kd_slam {  // [cl/gg] TreeBlob_ mo' sta in kd_slam
   template struct TreeBlob_<kd_slam::TreeCPUPoint2f::NodeType>;
 }
 
@@ -340,7 +381,7 @@ void KDTreeData2f::deserialize(srrg2_core::ObjectData& odata, IdContext& context
 
 /*Tree3f*/
 
-namespace kd_io {
+namespace kd_slam {  // [cl/gg] TreeBlob_ mo' sta in kd_slam
   template struct TreeBlob_<kd_slam::TreeCPUPoint3f::NodeType>;
 }
 
@@ -385,6 +426,7 @@ void __attribute__((constructor)) registerBLOBS() {
     BOSS_REGISTER_BLOB(TreeBlob2f);
     BOSS_REGISTER_BLOB(PointXYZTVectorBlob);
     BOSS_REGISTER_BLOB(PointXYTVectorBlob);
+    BOSS_REGISTER_BLOB(PointXYZTRVectorBlob);
     BOSS_REGISTER_BLOB(ByteVectorBlob);
 }
 

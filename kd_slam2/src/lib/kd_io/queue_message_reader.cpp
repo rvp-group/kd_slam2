@@ -24,6 +24,7 @@ std::shared_ptr<MessageBase> QueueMessageReader::readOne(){
 
 std::shared_ptr<MessageBase> QueueMessageReader::readOne(const std::string& ,
                                                          uint64_t,
+                                                         uint64_t,
                                                          uint64_t) {
   throw std::runtime_error("not implemented");
 }

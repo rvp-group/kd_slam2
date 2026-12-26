@@ -1,0 +1,2 @@
+add_executable(kd_mesh_support_test kd_mesh_support_main.cpp)
+target_link_libraries(kd_mesh_support_test kd_mesh)

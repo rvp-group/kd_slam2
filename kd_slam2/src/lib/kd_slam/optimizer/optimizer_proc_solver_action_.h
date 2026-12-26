@@ -51,8 +51,8 @@ namespace kd_slam {
           if (!frame) continue;
           if (!frame->_temp_tree)
             throw std::runtime_error("no frame to restore");
-          frame->_temp_tree->copyNodes(*frame->tree);
-          frame->tree->applyVelocitiesInPlace(frame->velocity, true);
+          frame->_temp_tree->copyNodes(*frame->tree());
+          frame->tree()->applyVelocitiesInPlace(frame->velocity, true);
         }
       }
     };

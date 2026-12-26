@@ -18,7 +18,7 @@
 #include "kd_viewer/drawable_kd_slam_.h"
 #include "kd_slam/event/event_logger.h"
 #include "kd_io/kd_tum_writer_.h"
-#include "kd_io/kd_map_io_.h"
+#include "kd_io/kd_ply_writer_.h"
 
 namespace kd_slam {
   namespace apps {
@@ -29,8 +29,9 @@ namespace kd_slam {
     struct AppTraitsBase_ {
       using NodeType       = NodeType_;
       using ProcType       = ProcType_;
-      using FrameTree      = kd_slam::frame::FrameTree_<NodeType>;
+      using FramePayload   = kd_slam::frame::FramePayload_<NodeType>;  // [claudio/gg]
       using TUMWriterType  = kd_slam::KDTumWriter_<NodeType>;
+      using PLYWriterType  = kd_slam::KDPlyWriter_<NodeType>;
       using LoggerType     = kd_slam::event::EventLogger;
       using GLDrawableType = kd_slam::slam::DrawableKDSlam_<NodeType>;
       using LoaderType     = kd_slam::TreeLoader_<NodeType>;
@@ -47,8 +48,7 @@ namespace kd_slam {
 
       std::function<void()> on_map_save = [](){};
 
-      std::function<void()> on_ply_save = [](){};
-      
+      // connects the event sinks to proc and loader
       void setup(std::shared_ptr<ProcType>    proc,
                  std::shared_ptr<LoaderType>  loader,
                  const std::list<kd_slam::event::EventSinkPtr>& sinks) {
@@ -67,6 +67,9 @@ namespace kd_slam {
           loader->event_sinks=sinks;
       }
 
+      // spins: kd runs on an own thread
+      // if a viewer is there spins on the viewer loop (in the main thread)
+      
       void run(std::shared_ptr<ProcType>   proc,
                std::shared_ptr<LoaderType> loader,
                std::function<void()>       proc_loop) {

@@ -25,10 +25,11 @@ struct CountLeafPolicy_ : public LabelPolicyBase_<Node_> {
   Scalar max_points=50; // if more than these is a node
 
   void fillMetadata(LabelPolicyMetadata& metadata,
+                    int idx,
                     NodeType& node,
                     const PointType* points,
                     const LabelPolicyMetadata* parent_metadata=0) const {
-    BaseType::fillMetadata(metadata, node, points, parent_metadata);
+    BaseType::fillMetadata(metadata, idx, node, points, parent_metadata);
     if (metadata.is_bad) {
       metadata.is_leaf=true;
       return;

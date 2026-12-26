@@ -7,7 +7,7 @@ add_library(kd_slam_icp_3d
             gravity_factor.cpp
             typedefs.cpp)
             
-target_link_libraries(kd_slam_icp_3d ${srrg2_core_LIBRARIES} ${srrg2_solver_LIBRARIES})
+target_link_libraries(kd_slam_icp_3d ${kd_core_LIBRARIES} ${kd_solver_LIBRARIES})
 
 add_library(kd_slam_scanner_3d SHARED scanner.cpp)
 
@@ -21,13 +21,12 @@ add_library(kd_slam_slam_3d
 
 target_link_libraries(kd_slam_slam_3d
                       kd_slam_icp_3d
-                      kd_slam_frame
                       kd_io
                       kd_slam_event
                       kd_slam_utils
                       kd_slam_motion_model
-                      ${srrg2_core_LIBRARIES}
-                      ${srrg2_solver_LIBRARIES})
+                      ${kd_core_LIBRARIES}
+                      ${kd_solver_LIBRARIES})
 
 
 target_include_directories(kd_slam_icp_3d PUBLIC

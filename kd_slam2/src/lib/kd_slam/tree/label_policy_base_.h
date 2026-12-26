@@ -16,6 +16,7 @@ struct LabelPolicyBaseMetadata_{
   MatrixType cov=MatrixType::Zero();
   VectorType eigenvalues=VectorType::Zero();
   MatrixType eigenvectors=MatrixType::Zero();
+  int idx=0;
   size_t n_points=0;
   bool is_node=false;
   bool is_leaf=false;
@@ -52,6 +53,7 @@ struct LabelPolicyBase_{
 */
   
   void fillMetadata(LabelPolicyMetadata& metadata,
+                    int idx,
                     NodeType& node,
                     const PointType* points,
                     const LabelPolicyMetadata* parent_metadata=0) const;

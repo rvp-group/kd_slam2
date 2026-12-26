@@ -65,10 +65,12 @@ namespace kd_slam {
     int idx = leaves_indices_ptr[tid];
     if (idx >= (int)num_nodes) return;
     const auto n = use_vel ? nodes[idx].applyVelocities(v) : nodes[idx];
+    uint32_t support_size=n._idx_end-n._idx_start;
     typename KDTreeBase_::VPoint& vp=vpoints[tid];
     vp.point=n._mean;
     vp.normal=n._direction;
     vp.rgba[0]=vp.rgba[1]=vp.rgba[2]=vp.rgba[3]=0;
+    vp.support_size=support_size;
   }
 
   

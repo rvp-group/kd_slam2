@@ -2,8 +2,6 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include "kd_slam/frame/factor_base.h"
-#include "kd_slam/frame/frame_graph.h"
 #include "kd_slam/icp/tree_aligner_base_.h"
 #include "kd_slam/descriptor/extractor_impl_.h"
 #include "kd_slam/tree/tree_cpu_.h"

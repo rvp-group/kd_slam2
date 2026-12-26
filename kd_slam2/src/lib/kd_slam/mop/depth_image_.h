@@ -69,6 +69,10 @@ namespace kd_slam {
         return data[toIdx(pos)];
       }
 
+      inline const DepthCell& at(const CoordinateType& pos) const {
+        return data[toIdx(pos)];
+      }
+
       void update() {
         fsizes=sizes.template cast<Scalar>();
         for (int c=0; c<Dim-1; ++c) {

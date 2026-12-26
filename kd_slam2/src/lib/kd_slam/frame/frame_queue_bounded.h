@@ -5,7 +5,8 @@ namespace kd_slam {
   namespace frame {
 
     // blocking frame queue of fixed capacity
-    using FrameQueueBounded = utils::TQueue_<std::shared_ptr<FrameBase>>;
+    template <typename Node_>
+    using FrameQueueBounded_ = utils::TQueue_<FramePayloadPtr_<Node_>>;
 
   }
 }

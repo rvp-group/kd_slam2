@@ -1,6 +1,7 @@
 #include "drawable_kd_slam_.h"
 #include "kd_slam/d2/typedefs.h"
 #include "kd_slam/d3/typedefs.h"
+#include "kd_slam/map/map_frame_collector_impl_.h"
 #include <sstream>
 #include <iomanip>
 #include <iostream>
@@ -17,23 +18,22 @@ namespace kd_slam {
 
     template <typename NodeType_>
     DrawableKDSlam_<NodeType_>::DrawableKDSlam_() {
-      dispatcher=std::make_shared<event::EventDispatcher>();
-      event_queue.event_sinks.push_back(dispatcher);
-      dispatcher->registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
+      this->setCapacity(-1);  // [cl/gg] in coda senza limite: SLAM spara, er thread GL consuma in update()
+      this->template registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
         auto vpoints    = _toVec3f(ev->vpoints);
         auto cloud=std::make_shared<DrawableKDCloud>(Eigen::Isometry3f::Identity(), vpoints);
         if(ev->reason == FrameAddedMop) {
-          auto it=_frames.find(ev->count);
-          if (it!=_frames.end() && it->second) {
+          auto it=_clouds.find(ev->count);
+          if (it!=_clouds.end() && it->second) {
             cloud->pose_in_world=it->second->pose_in_world;
           }
           //cerr << "no keyframe" << ev->count << endl;
-          _frames[ev->count]=cloud;
+          _clouds[ev->count]=cloud;
           return;
         }
         if(_current_cloud && ev->kf_ref<0) {
           //cerr << "no keyframe" << ev->count << endl;
-          _frames[ev->count]=cloud;
+          _clouds[ev->count]=cloud;
           return;
         }
         _current_cloud  = cloud;
@@ -43,7 +43,7 @@ namespace kd_slam {
           return;
       });
 
-      dispatcher->registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
+      this->template registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
         if (_current_cloud) {
           _current_cloud->pose_in_world = toIsometry3f(ev->pose_global);
           if (ev->moving_stats.size()) {
@@ -82,36 +82,23 @@ namespace kd_slam {
         }
       });
 
-      dispatcher->registerCallback<EvKF>([this](std::shared_ptr<EvKF> ev) {
+      this->template registerCallback<EvKF>([this](std::shared_ptr<EvKF> ev) {
         if (! _current_cloud)
           return;
         Eigen::Isometry3f pose = toIsometry3f(ev->pose_global);
         if (_current_cloud)
           _current_cloud->pose_in_world = pose;
-        _frames[_current_count]        = _current_cloud;
-        _keyframes[ev->kf_ref]    = _current_count;
+        _clouds[_current_count]   = _current_cloud;  // [cl/gg] KF e posizione li segna er collector
         _current_cloud            = nullptr;
-        _kf_positions[ev->kf_ref] = pose.translation();
         if (_status==ICPBundling || _status==CTICPBundling)
           return;
       });
 
-      dispatcher->registerCallback<EvFact>([this](std::shared_ptr<EvFact> ev) {
-        Edge e{ev->from_ref, ev->to_ref, ev->type};
-        _edges[ev->key]=e;
-      });
+      // [cl/gg] EvFact/EvFactChange: li tiene er collector (_factors_map)
 
-      dispatcher->registerCallback<EvFactChange>([this](std::shared_ptr<EvFactChange> ev) {
-        auto it=_edges.find(ev->key);
-        if  (it==_edges.end())
-          return;
-        it->second.enabled=ev->enabled;
-      });
-
-      dispatcher->registerCallback<EvPGO>([this](std::shared_ptr<EvPGO> ev) {
+      this->template registerCallback<EvPGO>([this](std::shared_ptr<EvPGO> ev) {
         for (auto& [ref, iso] : ev->poses_after) {
           Eigen::Isometry3f pose_f = toIsometry3f(iso);
-          _kf_positions[ref] = pose_f.translation();
           auto kf=keyframeCloud(ref);
           if (! kf)
             continue;
@@ -119,7 +106,7 @@ namespace kd_slam {
         }
       });
 
-      dispatcher->registerCallback<EvLoop>([this](std::shared_ptr<EvLoop> ev) {
+      this->template registerCallback<EvLoop>([this](std::shared_ptr<EvLoop> ev) {
         _loop_spatial_indices.clear();
         _loop_appearance_indices.clear();
         for (const auto& m : ev->matches) {
@@ -129,26 +116,24 @@ namespace kd_slam {
         }
       });
 
-      dispatcher->registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
+      this->template registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
         _local_map_indices.clear();
         for (int r : ev->local_map_refs)
           _local_map_indices.insert(r);
       });
 
-      dispatcher->registerCallback<EvReset>([this](std::shared_ptr<EvReset> ev) {
-        _frames.clear();
-        _keyframes.clear();
+      this->template registerCallback<EvReset>([this](std::shared_ptr<EvReset> ev) {
+        _clouds.clear();  // [cl/gg] KF e fattori li sbianca er collector
         _current_cloud.reset();
         _current_kf_ref=-1;
         _local_map_indices.clear();
         _loop_spatial_indices.clear();
         _loop_appearance_indices.clear();
         _segments->clear();
-        _edges.clear();
       });
 
       using EvProc = EventFrameProcessed;
-      dispatcher->registerCallback<EvProc>([this](std::shared_ptr<EvProc> ev) {
+      this->template registerCallback<EvProc>([this](std::shared_ptr<EvProc> ev) {
         _status=ev->status;
       });
     }
@@ -175,15 +160,14 @@ namespace kd_slam {
       if (_current_cloud)
         _camera_pose = _current_cloud->pose_in_world;
       _segments->clear();
-      for (auto& [k,e] : _edges) {
-        if (! e.enabled) {
+      for (auto& [k,e] : this->_factors_map) {
+        if (! e->is_enabled) {
           continue;
         }
-        auto ia = _kf_positions.find(e.from);
-        auto ib = _kf_positions.find(e.to);
-        if (ia == _kf_positions.end() || ib == _kf_positions.end()) continue;
+        Eigen::Vector3f pa, pb;
+        if (! kfPosition(e->from_ref, pa) || ! kfPosition(e->to_ref, pb)) continue;
         Eigen::Vector3f color;
-        switch (e.type) {
+        switch (e->type) {
         case IFTracking: color = palette_ift.factor_color; break;
         case Odometry:   color = palette_odom.factor_color; break;
         case Relocalize: color = palette_rel.factor_color; break;
@@ -191,20 +175,20 @@ namespace kd_slam {
         case CTICPMultiView:
         case ICPMultiView: color = {0.8f, 0.8f, 0.1f}; break;
         }
-        _segments->addSegment(ia->second, ib->second, color);
+        _segments->addSegment(pa, pb, color);
       }
 
       if (_current_cloud) {
-        auto it = _kf_positions.find(_current_kf_ref);
-        if (it != _kf_positions.end())
+        Eigen::Vector3f p_kf;
+        if (kfPosition(_current_kf_ref, p_kf))
           _segments->addSegment(_current_cloud->pose_in_world.translation(),
-                                it->second,
+                                p_kf,
                                 palette_ift.factor_color);
       }
 
-      for (auto& [ref, count] : _keyframes) {
-        auto it=_frames.find(count);
-        if (it ==_frames.end())
+      for (auto& [ref, info] : this->_keyframes) {
+        auto it=_clouds.find(info->count);
+        if (it ==_clouds.end())
           continue;
         auto kf=it->second;
         setGLPointSize(base_point_size);
@@ -262,32 +246,8 @@ namespace kd_slam {
       return out;
     }
     template <typename NodeType_>
-    void DrawableKDSlam_<NodeType_>::setDone() {}
-
-    template <typename NodeType_>
     void DrawableKDSlam_<NodeType_>::update() {
-      if (event_queue.isDone()) {
-        return;
-      }
-      // drain, publish up to the last processed frame, keep the frame in progress
-      event::EventBasePtr e;
-      while (event_queue.size() && event_queue.pop(e))
-        _pending_events.push_back(e);
-      auto last=std::find_if(_pending_events.rbegin(), _pending_events.rend(),
-                             [](const event::EventBasePtr& p) {
-                               return std::dynamic_pointer_cast<EventFrameProcessed>(p)!=nullptr;
-                             });
-      if (last==_pending_events.rend())
-        return;
-      auto end=last.base();
-      for (auto it=_pending_events.begin(); it!=end; ++it)
-        dispatcher->pushEvent(*it);
-      _pending_events.erase(_pending_events.begin(), end);
-    }
-
-    template <typename NodeType_>
-    void DrawableKDSlam_<NodeType_>::pushEvent(event::EventBasePtr e) {
-      event_queue.pushEvent(e);
+      this->drain();  // [cl/gg] sur thread GL: prima i callback der collector, poi i nostri
     }
 
     // explicit instantiations

@@ -36,7 +36,8 @@ namespace kd_devices {
     std::shared_ptr<MessageBase> readOne() override;
     std::shared_ptr<MessageBase> readOne(const std::string& topic,
                                          uint64_t offset,
-                                         uint64_t stamp_ns) override;
+                                         uint64_t stamp_ns,
+                                         uint64_t stamp_tol_ns=1000) override;
     void close() override;
 
   protected:

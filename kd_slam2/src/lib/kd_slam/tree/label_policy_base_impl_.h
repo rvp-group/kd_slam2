@@ -9,6 +9,7 @@ namespace kd_slam {
 
   template <typename NodeType_>
   void LabelPolicyBase_<NodeType_>::fillMetadata(LabelPolicyMetadata& metadata,
+                                                 int idx, 
                                                  NodeType& node,
                                                  const PointType* points,
                                                  const LabelPolicyMetadata* parent_metadata) const {
@@ -17,6 +18,7 @@ namespace kd_slam {
     static constexpr int  AccumulatorDim=((Dim+1)*Dim)/2+Dim;
     using AccumulatorVector=Eigen::Matrix<double,AccumulatorDim,1>;
     metadata.n_points=node._idx_end-node._idx_start;
+    metadata.idx=idx;
     if (!metadata.n_points) {
       metadata.is_bad=true;
       return;

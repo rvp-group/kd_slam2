@@ -1,5 +1,5 @@
 #pragma once
-#include "kd_slam/frame/frame_tree_.h"
+#include "kd_slam/frame/frame_payload_.h"  // [cl/gg] prima ce lo portava frame_tree_.h (tree, slam_message_data)
 #include "srrg_boss/serializable.h"
 
 struct RosHeader;
@@ -45,7 +45,6 @@ struct KDTreeLoaderTraits_<kd_slam::NodePoint2f> {
   using NodeType = kd_slam::NodePoint2f;
   using TreeBaseType = kd_slam::Tree_<NodeType>;
   using TreeType = kd_slam::TreeCPU_<TreeBaseType>;
-  using FrameTree      = kd_slam::frame::FrameTree_<NodeType>;
   using TreeDataType   = KDTreeData2f;
   using PointCloudDataType = PointCloudXYTData;
 };
@@ -56,7 +55,6 @@ struct KDTreeLoaderTraits_<kd_slam::NodePoint3f> {
   using NodeType       = kd_slam::NodePoint3f;
   using TreeBaseType   = kd_slam::Tree_<NodeType>;
   using TreeType       = kd_slam::TreeCPU_<TreeBaseType>;
-  using FrameTree      = kd_slam::frame::FrameTree_<NodeType>;
   using TreeDataType   = KDTreeData3f;
   using PointCloudDataType = PointCloudXYZTData;
 };

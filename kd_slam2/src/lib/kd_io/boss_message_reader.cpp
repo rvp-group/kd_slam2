@@ -53,7 +53,8 @@ std::shared_ptr<MessageBase> BossMessageReader::readOne() {
 }
 std::shared_ptr<MessageBase> BossMessageReader::readOne(const std::string& topic,
                                                         uint64_t offset,
-                                                        uint64_t stamp_ns) {
+                                                        uint64_t stamp_ns,
+                                                        uint64_t stamp_tol_ns) {
   throw std::runtime_error("no readOne in boss deserializer");
   return nullptr;
 }

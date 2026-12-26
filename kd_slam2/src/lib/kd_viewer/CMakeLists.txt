@@ -38,7 +38,7 @@ target_link_libraries(kd_viewer PUBLIC
   OpenGL::GL
   glfw
   kd_slam_event
-  ${srrg2_solver_LIBRARIES}   # drawables include kd_slam typedefs -> solver/core headers
+  ${kd_solver_LIBRARIES}   # drawables include kd_slam typedefs -> solver/core headers
 )
 
 target_include_directories(kd_viewer PUBLIC

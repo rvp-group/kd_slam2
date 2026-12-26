@@ -13,8 +13,8 @@ namespace kd_slam {
                     const IsometryType_& X0,
                     KDFactorType type,
                     bool stats_mode=false) {
-      aligner.setFixed(*fixed->tree);
-      aligner.setMoving(*moving->tree);
+      aligner.setFixed(*fixed->tree());
+      aligner.setMoving(*moving->tree());
       aligner.setFixedX(IsometryType_::Identity());
       aligner.setX(X0);
       aligner.setVelocities(moving->velocity);
@@ -22,9 +22,9 @@ namespace kd_slam {
       if (aligner.logStream()){
         *aligner.logStream()
           << "SLAM_ALIGN| " << KDFactorTypeStr[type]
-          << " fts: " << std::fixed << std::setprecision(5) << fixed->ts
+          << " fts: " << std::fixed << std::setprecision(5) << fixed->ts()
           << " fcnt: " << fixed->frame_count
-          << " mts: " << moving->ts
+          << " mts: " << moving->ts()
           << " mcnt: " << moving->frame_count
           << " result: " << retval << endl;
       }

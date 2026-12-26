@@ -17,7 +17,7 @@ namespace kd_slam {
 
     template <typename Base_>
     struct TrackerProc_ : public Base_,
-                      public frame::FrameConsumerBase,
+                      public frame::FrameConsumerBase_<typename Base_::NodeType>,
                       public Runnable {
 
       using MapType             = typename Base_::MapType;
@@ -28,8 +28,8 @@ namespace kd_slam {
       using ICPStats            = typename Base_::ICPStats;
       using TreeBaseType        = typename Base_::TreeBaseType;
       using AlignerBase         = typename Base_::AlignerBase;
-      using FrameTree           = typename Base_::FrameTree;
-      using FrameTreePtr        = typename Base_::FrameTreePtr;
+      using FramePayload        = typename Base_::FramePayload;     // [claudio/gg]
+      using FramePayloadPtr     = typename Base_::FramePayloadPtr;  // [claudio/gg]
       using DescriptorType      = typename Base_::DescriptorType;
       using DescriptorExtractor = typename Base_::DescriptorExtractor;
       using DescriptorMatcher   = descriptor::Matcher_<DescriptorType>;
@@ -50,7 +50,6 @@ namespace kd_slam {
       using Base_::status;
       using Base_::_param_changed;
       
-      TrackerParams _tracker_params;
       PARAM(srrg2_core::PropertyFloat, tracker_min_inliers_ratio, "min inlier fraction to keep keyframe",        0.0f,  &_param_changed);
       PARAM(srrg2_core::PropertyFloat, tracker_min_overlap,  "min overlap to keep keyframe",        0.2f,  &_param_changed);
       PARAM(srrg2_core::PropertyFloat, tracker_min_coverage, "min coverage to keep keyframe (0=off)", 0.0f,  &_param_changed);
@@ -68,17 +67,17 @@ namespace kd_slam {
       int    keyframeCount() const { return _map->frames().size(); }
       double currentStamp()  const override {
         return _floating_frame ?
-          _floating_frame->ts : 0;
+          _floating_frame->ts() : 0;
       }
 
-      virtual void addFrame(const FrameTreePtr& src);
+      virtual void addFrame(const FramePayloadPtr& src);
       void reset() override;
       void syncParams() override;
     protected:
-      void _push(std::shared_ptr<frame::FrameBase> f) override;
+      void _push(FramePayloadPtr f) override;
       void _onDone() override;
-      const IsometryType& poseGlobal() const { return _floating_frame? _floating_frame->pose_in_world : _pose_in_kf;}
-      FramePtr makeFrame(FrameTreePtr src);
+      const IsometryType& poseGlobal() const { return _floating_frame? _floating_frame->estimate() : _pose_in_kf;}
+      FramePtr makeFrame(FramePayloadPtr src);
       bool shouldSwitchKeyframe(const IsometryType& X, const ICPStats& stats) const;
 
       std::shared_ptr<AlignerBase>       _odom_aligner       = nullptr;

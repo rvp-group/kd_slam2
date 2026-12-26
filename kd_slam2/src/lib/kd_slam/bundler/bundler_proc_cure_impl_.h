@@ -33,11 +33,10 @@ namespace kd_slam {
       auto ba_factors = seekBundleFactors();
       pruneBundleFactors(ba_factors);
       // enable all pgo factors
-      for (auto fac_: _map->factors()) {
+      for (auto fac_: _map->kdFactors()) {
         auto pose_fac = std::dynamic_pointer_cast<PGOFactor>(fac_);
         if (pose_fac) {
-          pose_fac->is_enabled = true;
-          pose_fac->solver_factor->setEnabled(true);
+          pose_fac->setEnabled(true);
         }
       }
       int num_factors_old=this->factorGraph()->factors().size();
@@ -55,9 +54,9 @@ namespace kd_slam {
         
         Match m(from_frame, to_frame);
         m.pose.setIdentity();
-        m.pose.linear()=from_frame->pose_in_world.linear().transpose()
-          *to_frame->pose_in_world.linear();
-        m.rematch(*_multi_icp_aligner, _ba_params.cure_thresholds, Loop);
+        m.pose.linear()=from_frame->estimate().linear().transpose()
+          *to_frame->estimate().linear();
+        m.rematch(*_multi_icp_aligner, cureThresholds(), Loop);
         if (m.result==MatchOk) {
           //cerr << "MatchOk!" << ip.from_ref << "->" << ip.to_ref << endl;
           matches.push_back(m);
@@ -67,30 +66,29 @@ namespace kd_slam {
       }
       
       for (auto& match: matches) {
-        match.rematch(*_multi_icp_aligner, _ba_params.cure_thresholds, Loop, true);
-        PGOFactor f;
-        f.from_ref      = match.fixed_frame->ref();
-        f.to_ref        = match.moving_frame->ref();
-        f.Z_from_to     = match.pose;
-        f.Z_to_from     = f.Z_from_to.inverse();
-        f.omega_from_to = match.omega;
-        f.omega_to_from = GeometryTraits::transformOmega(f.omega_from_to, f.Z_from_to);
-        f.det_from_to   = f.omega_from_to.determinant();
-        f.det_to_from   = f.omega_to_from.determinant();
-        f.trans_lambda_min = match.trans_lambda_min;
-        f.stats         = match.stats;
-        f.type          = Loop;
-        PGOFactorPtr f_ptr= std::make_shared<PGOFactor>(f);
+        match.rematch(*_multi_icp_aligner, cureThresholds(), Loop, true);
+        PGOFactorPtr f_ptr = std::make_shared<PGOFactor>();  // [cl/gg] shared subito, niente copie
+        f_ptr->setVariableId(0, match.fixed_frame->ref());
+        f_ptr->setVariableId(1, match.moving_frame->ref());
+        f_ptr->setMeasurement(match.pose);
+        f_ptr->Z_to_from     = f_ptr->measurement().inverse();
+        f_ptr->setInformationMatrix(match.omega);
+        f_ptr->omega_to_from = GeometryTraits::transformOmega(f_ptr->informationMatrix(), f_ptr->measurement());
+        f_ptr->det_from_to   = f_ptr->informationMatrix().determinant();
+        f_ptr->det_to_from   = f_ptr->omega_to_from.determinant();
+        f_ptr->trans_lambda_min = match.trans_lambda_min;
+        f_ptr->stats         = match.stats;
+        f_ptr->type          = Loop;
         bool result = addFactor(f_ptr);
         if (! result) {
           cerr << "error, factor already in map" << endl;
         } else {
           cerr << "add ok| " 
-               << " from: " << f_ptr->from_ref 
-               << " to: " << f_ptr->to_ref
+               << " from: " << f_ptr->fromRef() 
+               << " to: " << f_ptr->toRef()
                << " det: " << f_ptr->det_from_to
-               << " Z: "  << GeometryTraits::logmap(f_ptr->Z_from_to).transpose() << endl;
-          //cerr << "Omega: " << endl << f_ptr->omega_from_to << endl;
+               << " Z: "  << GeometryTraits::logmap(f_ptr->measurement()).transpose() << endl;
+          //cerr << "Omega: " << endl << f_ptr->informationMatrix() << endl;
         }
         this->_need_optimize = true;
       }

@@ -40,6 +40,20 @@ namespace kd_slam {
       std::list<std::shared_ptr<EvFact> > _factors;
       FrameInfoPtr _current;
       MapFrameCollector_();
+
+      // [cl/gg] posa globale de un frame: i KF (kf_ref<0) ce l'hanno gia' in pose_in_kf, l'antri so' KF * pose_in_kf.
+      // [cl/gg] false si er KF suo nun l'avemo mai visto: chi chiama decide.
+      bool globalPose(const EvAdded& f, IsometryType& pose) const {
+        if (f.kf_ref < 0) {
+          pose = f.pose_in_kf;
+          return true;
+        }
+        auto it = _keyframes.find(f.kf_ref);
+        if (it == _keyframes.end() || ! it->second)
+          return false;
+        pose = it->second->pose_in_kf * f.pose_in_kf;
+        return true;
+      }
     };
 
   } // namespace kd_slam

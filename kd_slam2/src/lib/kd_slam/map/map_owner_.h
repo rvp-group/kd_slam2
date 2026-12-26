@@ -20,8 +20,8 @@ namespace kd_slam {
       using ICPStats            = typename MapType::ICPStats;
       using IsometryType        = typename MapType::IsometryType;
       using PoseHessianType     = typename MapType::PoseHessianType;
-      using FrameTree           = typename MapType::FrameTree;
-      using FrameTreePtr        = typename MapType::FrameTreePtr;
+      using FramePayload        = typename MapType::FramePayload;     // [cl/gg]
+      using FramePayloadPtr     = typename MapType::FramePayloadPtr;  // [cl/gg]
       using VelocityVectorType  = typename MapType::VelocityVectorType;
       using DescriptorExtractor = typename MapType::DescriptorExtractor;
       using DescriptorType      = typename MapType::DescriptorType;
@@ -36,8 +36,6 @@ namespace kd_slam {
       using SolverGravityFactorType        = typename MapType::SolverGravityFactorType;
       using SolverGravityInfoType          = typename MapType::SolverGravityFactorType;
 
-      using SolverFactorBridge            = typename MapType::SolverFactorBridge;
-      using SolverFactorBridgePtr         = typename MapType::SolverFactorBridgePtr;
       using PGOFactor                     = typename MapType::PGOFactor;
       using PGOFactorPtr                  = typename MapType::PGOFactorPtr;
       using MultiViewICPFactor            = typename MapType::MultiViewICPFactor;
@@ -54,7 +52,6 @@ namespace kd_slam {
       using EventVelocity       = EventVelocity_<Node_>;
 
       virtual void setMap(std::shared_ptr<MapType> m) {
-        cerr << "map set!" << endl;
         _map=m;
       }
       std::shared_ptr<MapType> map() {return _map;}
@@ -62,7 +59,6 @@ namespace kd_slam {
       virtual double currentStamp() const {return 0;}
       virtual void reset() { if (_map) _map->clear();}
       virtual void syncParams(){}
-      void writePLY(const std::string& filename);
     protected:
       MapOwner_() : _map(std::make_shared<MapType>()) {}
       void saveFrames();
@@ -79,7 +75,7 @@ namespace kd_slam {
       bool         _param_changed = false;
       
       std::shared_ptr<MapType> _map;
-      inline std::shared_ptr<srrg2_solver::FactorGraph>& factorGraph() {return _map->_factor_graph;}
+      inline std::shared_ptr<srrg2_solver::FactorGraph> factorGraph() {return _map;}  // [cl/gg] la mappa E' er grafo
       KDStatus     _status        = Init;
     };
 

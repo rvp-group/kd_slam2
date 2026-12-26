@@ -9,7 +9,7 @@
 #include "kd_slam/tree/tree_impl_.h"
 #include "kd_slam/tree/tree_cuda_.h"
 #include "kd_slam/tree/tree_cuda_impl_.h"
-#include "kd_slam/frame/frame_tree_.h"
+#include "kd_slam/tree/tree_convert_.h"  // [cl/gg] frame_tree_.h e' morto, de lui serviva solo questo
 
 namespace kd_slam {
   extern template struct Node_<Point2fTraits>;

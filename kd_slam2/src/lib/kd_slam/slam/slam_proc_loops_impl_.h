@@ -11,16 +11,16 @@ namespace kd_slam {
         return nullptr;
 
       if (_pose_in_kf.translation().norm()
-          <(_slam_params.loop_icp_consensus_arm_ratio
-            *_slam_params.loop_icp_consensus_max_translation)) {
+          <(param_loop_icp_consensus_arm_ratio.constValue()
+            *param_loop_icp_consensus_max_translation.constValue())) {
         ++stat_loop_arm_skip;
         return nullptr;
       }
       // 1st pass: spatial chi2 filter
       unordered_map<int, Match> candidates;
       vector<int> all_refs;
-      EventLoopSearch ev_loop(_floating_frame->ts);
-      filterSpatially(candidates, all_refs, _slam_params.loop_thresholds);
+      EventLoopSearch ev_loop(_floating_frame->ts());
+      filterSpatially(candidates, all_refs, loopThresholds());
       vector<int> allowed_refs;
       allowed_refs.reserve(all_refs.size());
       for (const auto a: all_refs) {
@@ -81,7 +81,7 @@ namespace kd_slam {
         const IsometryType X_k_m_graph = km.poseFromGraph();
         const IsometryType X_f_k = _pose_in_kf.inverse();
 
-        Scalar max_graph_rot = _slam_params.loop_max_orientation_rad;
+        Scalar max_graph_rot = param_loop_max_orientation_deg.constValue() * float(M_PI / 180.);
         IsometryType X_m_f_best; // this will contain the transform to feed icp
         Scalar best_rot = std::numeric_limits<Scalar>::max();
         Scalar best_trans = best_rot;
@@ -113,8 +113,8 @@ namespace kd_slam {
           loop_match.match_result = MatchLoopGraphFail;
           continue;
         }
-        if (best_rot > _slam_params.loop_consensus_max_orientation_rad
-            || best_trans > _slam_params.loop_consensus_max_translation) {
+        if (best_rot > (param_loop_consensus_max_orientation_deg.constValue() * float(M_PI / 180.))
+            || best_trans > param_loop_consensus_max_translation.constValue()) {
           loop_match.match_result = MatchLoopConsensusFail;
           continue;
         }
@@ -122,7 +122,7 @@ namespace kd_slam {
         
         // icp 1: floating w.r.t match_kf
         Match float_match(match_kf, _floating_frame, X_m_f_best);
-        float_match.rematch(aligner, _slam_params.loop_thresholds, KDFactorType::Loop);
+        float_match.rematch(aligner, loopThresholds(), KDFactorType::Loop);
         // std::cerr << "FL| ";
         // float_match.print(std::cerr);
         // std::cerr << endl;
@@ -140,7 +140,7 @@ namespace kd_slam {
         // ICP: _keyframe (moving) vs matchKF (fixed) ---
         Match kf_match(_keyframe, match_kf, _pose_in_kf*float_match.pose.inverse());
         kf_match.desc_distance = dm.dist_match;
-        kf_match.rematch(aligner, _slam_params.loop_factor_thresholds, KDFactorType::Loop);
+        kf_match.rematch(aligner, loopFactorThresholds(), KDFactorType::Loop);
 
         loop_match.inlier_ratio=kf_match.inlier_ratio;
         loop_match.score=kf_match.score;
@@ -167,8 +167,8 @@ namespace kd_slam {
         Scalar icp_error_trans = icp_error.translation().norm();
         cerr << endl << "LOOP: cons_rot = " << icp_error_rot << " const_trans = " << icp_error_trans ;
 
-        if (icp_error_trans>_slam_params.loop_icp_consensus_max_translation
-            || icp_error_rot>_slam_params.loop_icp_consensus_max_orientation_rad) {
+        if (icp_error_trans>param_loop_icp_consensus_max_translation.constValue()
+            || icp_error_rot>(param_loop_icp_consensus_max_orientation_deg.constValue() * float(M_PI / 180.))) {
           loop_match.match_result=MatchLoopICPConsensusFail;
           cerr << " FAIL" << endl;
           continue;

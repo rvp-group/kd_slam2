@@ -94,7 +94,7 @@ namespace kd_slam {
     }
 
     template <typename Node_>
-    void MopBase_<Node_>::addFrame(std::shared_ptr<FrameTreeType> src,
+    void MopBase_<Node_>::addFrame(std::shared_ptr<FramePayloadType> src,
                                    const IsometryType& pose_in_kf) {
       syncParams();
       if (! src) {
@@ -137,8 +137,8 @@ namespace kd_slam {
     }
 
     template <typename Node_>
-    int64_t MopBase_<Node_>::closeFrame(std::shared_ptr<FrameTreeType> prev,
-                                        std::shared_ptr<FrameTreeType> next) {
+    int64_t MopBase_<Node_>::closeFrame(std::shared_ptr<FramePayloadType> prev,
+                                        std::shared_ptr<FramePayloadType> next) {
       syncParams();
       if (_pending.capacity) {
         _waitIdle();
@@ -147,7 +147,7 @@ namespace kd_slam {
     }
     
     template <typename Node_>
-    void MopBase_<Node_>::_addFrame(std::shared_ptr<FrameTreeType> src,
+    void MopBase_<Node_>::_addFrame(std::shared_ptr<FramePayloadType> src,
                               const IsometryType& pose_in_kf) {
       if (! _lmap) {
         std::cerr << "first frame!" << std::endl;
@@ -182,8 +182,8 @@ namespace kd_slam {
     }
 
     template <typename Node_>
-    int64_t MopBase_<Node_>::_closeFrame(std::shared_ptr<FrameTreeType> prev,
-                                        std::shared_ptr<FrameTreeType> next) {
+    int64_t MopBase_<Node_>::_closeFrame(std::shared_ptr<FramePayloadType> prev,
+                                        std::shared_ptr<FramePayloadType> next) {
       auto& lmap=*_lmap;
       int64_t n_points=0;
       if (prev) {

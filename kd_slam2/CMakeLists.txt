@@ -33,13 +33,13 @@ endif()
 find_package(Eigen3 REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
-find_package(srrg2_core REQUIRED)
-find_package(srrg2_solver REQUIRED)
+find_package(kd_core REQUIRED)
+find_package(kd_solver REQUIRED)
 
 include_directories(
   ${EIGEN3_INCLUDE_DIR}
-  ${srrg2_core_INCLUDE_DIRS}
-  ${srrg2_solver_INCLUDE_DIRS}
+  ${kd_core_INCLUDE_DIRS}
+  ${kd_solver_INCLUDE_DIRS}
   ${PROJECT_SOURCE_DIR}/src
   ${PROJECT_SOURCE_DIR}/src/lib
 )
@@ -56,13 +56,14 @@ set(KD_SLAM2_LIBRARIES
   kd_slam_icp_3d
   kd_slam_scanner_3d
   kd_slam_slam_3d
-  kd_slam_frame
   kd_slam_event
   kd_slam_utils
   kd_slam_motion_model
   kd_viewer
   kd_net
   kd_http
+  kd_tools
+  kd_mesh
 )
 
 if (HAVE_CUDA)
@@ -81,7 +82,8 @@ set(KD_SLAM2_APPS
   kd_converter
   kd_translator
   kd_map_replay
-  imu_filter_test
+  kd_tumtool
+  kd_mesher
 )
 
 # ---- install ----
@@ -100,6 +102,10 @@ install(TARGETS ${KD_SLAM2_APPS}
 install(DIRECTORY src/lib/
   DESTINATION include/kd_slam2
   FILES_MATCHING PATTERN "*.h" PATTERN "*.cuh")
+
+# [cl/gg] er runner comune dell'app, pe' i main de fori (kd_slam2_ros)
+install(FILES src/apps/nodes/kd_app_common_.h
+  DESTINATION include/kd_slam2/apps)
 
 install(EXPORT kd_slam2Targets
   NAMESPACE   kd_slam2::

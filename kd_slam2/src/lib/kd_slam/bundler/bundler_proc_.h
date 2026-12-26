@@ -30,8 +30,6 @@ namespace kd_slam {
       using typename OptimizerType::MultiViewICPFactorPtr;
       using typename OptimizerType::MultiViewCTICPFactor;
       using typename OptimizerType::MultiViewCTICPFactorPtr;
-      using typename OptimizerType::SolverFactorBridge;
-      using typename OptimizerType::SolverFactorBridgePtr;
       using typename OptimizerType::PGOFactor;
       using typename OptimizerType::PGOFactorPtr;
       
@@ -51,7 +49,7 @@ namespace kd_slam {
 
       void syncParams() override;
 
-      BAParams _ba_params;
+      MatchThresholds cureThresholds() const;
 
       PARAM(srrg2_core::PropertyFloat, ba_range,
             "range for multiview icp [m]",           10.f,  &_param_changed);

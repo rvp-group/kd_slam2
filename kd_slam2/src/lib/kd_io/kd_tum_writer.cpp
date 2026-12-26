@@ -23,15 +23,11 @@ namespace kd_slam {
     for (auto& [count, frame]: _frames) {
       int kf_ref=frame->kf_ref;
       bool new_kf=prev_kf!=kf_ref;
-      const IsometryType& pose_in_kf=frame->pose_in_kf;
       IsometryType global_pose;
-      if (kf_ref>=0) { // is keyframe
-        global_pose=_keyframes[kf_ref]->pose_in_kf*pose_in_kf;
-      } else {
-        global_pose=pose_in_kf;
-      }
+      if (! this->globalPose(*frame, global_pose))  // [cl/gg] prima operator[] e null deref: KF che manca = bum
+        throw std::runtime_error("TumWriter| frame " + std::to_string(count) + " refers to unknown keyframe " + std::to_string(kf_ref));
       if (! kf_only || kf_ref<=0 || new_kf) {
-        writeTUM(*output_stream, frame->ts, global_pose);
+        TumTraj::writePose(*output_stream, frame->ts, geometry::toIsometry3f(global_pose));
         cerr << "\rwriting " << n_frames << "/" << _frames.size();
         ++n_frames;
       }

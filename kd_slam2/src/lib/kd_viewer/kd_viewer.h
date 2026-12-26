@@ -25,7 +25,6 @@ namespace kd_slam {
     std::function<void()> on_map_doctor;
     std::function<void()> on_map_save;
     std::function<void()> on_reset;
-    std::function<void()> on_ply_save;
     std::function<void()> on_add_pose_noise;
     std::function<void()> on_add_vel_noise;
     std::function<void()> on_ct_bundle_vel_only;

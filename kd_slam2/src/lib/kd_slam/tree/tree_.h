@@ -44,6 +44,7 @@ namespace kd_slam {
       VectorType point;
       VectorType normal;
       uint8_t    rgba[4];
+      uint32_t   support_size;
     };
     virtual std::vector<VPoint> extractVPoints(const VelocityVectorType& = VelocityVectorType::Zero()) const = 0;
 

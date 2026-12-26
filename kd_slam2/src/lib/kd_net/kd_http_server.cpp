@@ -4,6 +4,7 @@
 #include "kd_slam/d2/typedefs.h"
 #include "kd_slam/d3/typedefs.h"
 #include "kd_http_server_html.h"
+#include "kd_slam/map/map_frame_collector_impl_.h"
 using namespace std;
 
 
@@ -62,7 +63,7 @@ namespace kd_slam {
   }
 
   template <typename NodeType_>
-  void KDHttpServer::registerEvents() {
+  void KDHttpServer_<NodeType_>::registerEvents() {
     using EvAdded = EventFrameAdded_<NodeType_>;
     using EvKF    = EventKeyframeAdded_<NodeType_>;
     using EvOdom  = EventOdometry_<NodeType_>;
@@ -75,55 +76,55 @@ namespace kd_slam {
     using EvMop  =  EventMop;
     using EvVel   = EventVelocity_<NodeType_>;
 
-    dispatcher->registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
+    this->template registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev) {
       if (ev->reason==FrameAddedPlaceholder
           || ev->reason==FrameAddedDeskew)
         return;
       ev->print(latest(os_hud["frame"]));
       os_hud["frame"] << endl;
     });
-    dispatcher->registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
+    this->template registerCallback<EvOdom>([this](std::shared_ptr<EvOdom> ev) {
       ev->print(latest(os_hud["odom"]));
       os_hud["odom"] << endl;
     });
-    dispatcher->registerCallback<EvMop>([this](std::shared_ptr<EvMop> ev) {
+    this->template registerCallback<EvMop>([this](std::shared_ptr<EvMop> ev) {
       ev->print(latest(os_hud["mop"]));
       os_hud["mop"] << endl;
     });
     // predicted and correction in separate blocks, latest of each
-    dispatcher->registerCallback<EvVel>([this](std::shared_ptr<EvVel> ev) {
+    this->template registerCallback<EvVel>([this](std::shared_ptr<EvVel> ev) {
       auto& os=os_hud[ev->kind==EvVel::Predicted ? "vel_pred" : "vel_corr"];
       ev->print(latest(os));
       os << endl;
     });
-    dispatcher->registerCallback<EvTree>([this](std::shared_ptr<EvTree> ev) {
+    this->template registerCallback<EvTree>([this](std::shared_ptr<EvTree> ev) {
       ev->print(latest(os_hud["tree"]));
       os_hud["tree"] << endl;
     });
       
-    dispatcher->registerCallback<EvKF>([this](std::shared_ptr<EvKF> ev) {
+    this->template registerCallback<EvKF>([this](std::shared_ptr<EvKF> ev) {
       ev->print(os_log);
       os_log << endl;
     });
-    dispatcher->registerCallback<EvFact>([this](std::shared_ptr<EvFact> ev) {
+    this->template registerCallback<EvFact>([this](std::shared_ptr<EvFact> ev) {
       ev->print(os_log);
       os_log << endl;
     });
-    dispatcher->registerCallback<EvPGO>([this](std::shared_ptr<EvPGO> ev) {
+    this->template registerCallback<EvPGO>([this](std::shared_ptr<EvPGO> ev) {
       ev->print(os_log);
       os_log << endl;
       if (! ev->message.empty()){
         os_log << ev->message;
       }
     });
-    dispatcher->registerCallback<EvLoop>([this](std::shared_ptr<EvLoop> ev){
+    this->template registerCallback<EvLoop>([this](std::shared_ptr<EvLoop> ev){
       if (ev->matches.size()) {
         os_log << "[Loop] " << fixed << setprecision(5) << ev->ts << endl;
         printMatches(os_log, ev->matches);
       }
     });
 
-    dispatcher->registerCallback<EvProc>([this](std::shared_ptr<EvProc> ev) {
+    this->template registerCallback<EvProc>([this](std::shared_ptr<EvProc> ev) {
       ev->print(latest(os_hud["proc"]));
       os_hud["proc"] << endl;
       for (auto& [kind, os]: os_hud) {
@@ -139,7 +140,7 @@ namespace kd_slam {
       os_log.clear();
     });
     
-    dispatcher->registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
+    this->template registerCallback<EvReloc>([this](std::shared_ptr<EvReloc> ev) {
       // only the current kf, no real candidate: nothing to show
       if (ev->matches.empty())
         return;
@@ -148,28 +149,23 @@ namespace kd_slam {
       printMatches(os_log, ev->matches);
     });
     
-    dispatcher->on_unknown_event=[this](EventBasePtr ev){
+    this->on_unknown_event=[this](EventBasePtr ev){
       ev->print(latest(os_hud["other"]));
       os_hud["other"]<<endl;
     };
   }
  
 
-  KDHttpServer::KDHttpServer(uint16_t port) :
+  template <typename NodeType_>
+  KDHttpServer_<NodeType_>::KDHttpServer_(uint16_t port) :
     http_port(port){
-    dispatcher.reset(new event::EventDispatcher);
-    event_queue.event_sinks.push_back(dispatcher);
-    registerEvents<d2::NodeType>();
-    registerEvents<d3::NodeType>();
+    this->setCapacity(-1);
+    registerEvents();
   }
   
-  void KDHttpServer::setDone() {}
-
-  void KDHttpServer::pushEvent(event::EventBasePtr e) {
-    event_queue.pushEvent(e);
-  }
     
-  void KDHttpServer::run() {
+  template <typename NodeType_>
+  void KDHttpServer_<NodeType_>::run() {
     auto flush_fn = [&] () {
       while (http_server._run) {
         {
@@ -179,7 +175,7 @@ namespace kd_slam {
           }
           pending_clients.clear();
         }
-        event_queue.flush();
+        this->drain();
         for(auto it=event_clients.begin(); it!=event_clients.end();){
           auto& conn=it->second;
           int ret=conn->sendData((const uint8_t*) client_payload.data(), client_payload.length());
@@ -246,11 +242,13 @@ namespace kd_slam {
       cerr << "failed to bind http port " << http_port << endl;
     }
   }  
-  void KDHttpServer::stop() {
+  template <typename NodeType_>
+  void KDHttpServer_<NodeType_>::stop() {
     http_server._run=false;
   }
   
-  KDHttpServer::~KDHttpServer(){
+  template <typename NodeType_>
+  KDHttpServer_<NodeType_>::~KDHttpServer_(){
     stop();
     if (flush_th.joinable()){
       flush_th.join();
@@ -260,5 +258,6 @@ namespace kd_slam {
     }
   }
 
-
+  template struct KDHttpServer_<d2::NodeType>;
+  template struct KDHttpServer_<d3::NodeType>;
 }

@@ -30,7 +30,7 @@ namespace kd_slam {
     template <typename Node_>
     typename FrameMatch_<Node_>::IsometryType
     FrameMatch_<Node_>::poseFromGraph() const {
-      return fixed_frame->pose_in_world.inverse() * moving_frame->pose_in_world;
+      return fixed_frame->estimate().inverse() * moving_frame->estimate();
     }
 
     template <typename Node_>
@@ -40,7 +40,7 @@ namespace kd_slam {
 
     template <typename Node_>
     void FrameMatch_<Node_>::initFromGraph(){
-      pose = fixed_frame->pose_in_world.inverse() * moving_frame->pose_in_world;
+      pose = fixed_frame->estimate().inverse() * moving_frame->estimate();
     }
 
     template <typename Node_>
@@ -54,7 +54,7 @@ namespace kd_slam {
       using VectorType     = typename Node_::VectorType;
       using MatrixType     = PoseHessianType;
       using GeometryTraits = typename Node_::Traits::GeometryTraits;
-      const IsometryType delta   = fixed_frame->pose_in_world.inverse() * moving_frame->pose_in_world;
+      const IsometryType delta   = fixed_frame->estimate().inverse() * moving_frame->estimate();
       const VectorType delta_t=delta.translation();
       const VectorType slacked_t = applySlack(delta_t, th.slack);
       static constexpr int TDim = Node_::Dim;

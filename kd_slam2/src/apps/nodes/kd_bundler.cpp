@@ -29,6 +29,7 @@ static int run(const std::string&        proc_config,
                bool                      a_logger,
                ArgumentString& a_input_map,
                ArgumentString& a_output_map,
+               ArgumentString& a_ply,
                ArgumentFlag&   a_bundle,
                ArgumentFlag&   a_ct_bundle,
                ArgumentInt&    a_rounds,
@@ -52,24 +53,24 @@ static int run(const std::string&        proc_config,
   KDAppRunner_<AppTraits> runner;
   runner.on_map_save = [&]() {
     if (a_output_map.isSet() && !a_output_map.value().empty())
-      saveMap(a_output_map.value(), *proc->map());
-  };
-
-  runner.on_ply_save = [&]() {
-    if (a_output_map.isSet() && !a_output_map.value().empty())
-      proc->writePLY(a_output_map.value()+".ply");
+      proc->map()->write(a_output_map.value());
   };
 
   list<event::EventSinkPtr> sinks;
-  std::shared_ptr<KDHttpServer> web_server;
+  std::shared_ptr<KDHttpServer_<NodeType>> web_server;
   if (a_web) {
-    web_server.reset(new KDHttpServer);
+    web_server.reset(new KDHttpServer_<NodeType>);
     web_server->runnable=proc.get();
     sinks.push_back(web_server);
   }
 
   if (a_gl)     sinks.push_back(make_shared<typename AppTraits::GLDrawableType>());
   if (a_logger) sinks.push_back(make_shared<typename AppTraits::LoggerType>());
+  if (a_ply.isSet() && !a_ply.value().empty()) {  // [cl/gg] er ply se scrive a setDone, da riga de comando e basta
+    auto ply = make_shared<typename AppTraits::PLYWriterType>();
+    ply->filename = a_ply.value();
+    sinks.push_back(ply);
+  }
   runner.setup(proc, shared_ptr<LoaderType>(), sinks);
 
   if (runner.viewer) {
@@ -77,7 +78,6 @@ static int run(const std::string&        proc_config,
     runner.viewer->on_ct_bundle      = [&]() { proc->bundleCT(); };
     runner.viewer->on_map_doctor     = [&]() { proc->cure(); };
     runner.viewer->on_map_save       = runner.on_map_save;
-    runner.viewer->on_ply_save       = runner.on_ply_save;
     runner.viewer->on_add_pose_noise = [&]() { proc->addPoseNoise(0.1f, 0.05f); };
     runner.viewer->on_add_vel_noise      = [&]() {
         proc->addVelNoise(2.0f, 1.f);
@@ -87,7 +87,8 @@ static int run(const std::string&        proc_config,
   }
 
   auto proc_loop = [&]() {
-    auto m = loadMap<NodeType>(a_input_map.value(), proc->isGPU());
+    auto m = std::make_shared<Map_<NodeType>>();
+    m->read(a_input_map.value(), proc->isGPU());
     proc->setMap(m);
     int rounds=1;
     if (a_rounds.isSet())
@@ -120,6 +121,7 @@ int main(int argc, char** argv) {
   ArgumentFlag   a_logger    (&cmd, "l",  "logger",     "enable event logger to stderr");
   ArgumentString a_input_map (&cmd, "im", "input-map",  "input map file (.kd)",          "");
   ArgumentString a_output_map(&cmd, "om", "output-map", "output map filename",           "");
+  ArgumentString a_ply       (&cmd, "ply","output-ply", "output ply of the keyframes (written at the end)", "");
   ArgumentFlag   a_bundle    (&cmd, "b",  "bundle",     "run ICP bundle adjustment");
   ArgumentFlag   a_ct_bundle (&cmd, "cb", "ct-bundle",  "run CT-ICP bundle adjustment"); 
   ArgumentInt    a_rounds    (&cmd, "nr", "rounds",  "run n iterations", 1); 
@@ -129,7 +131,7 @@ int main(int argc, char** argv) {
 
   if (a_2d.isSet())
     return run<AppTraits2D>(a_config.value(),  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
-                            a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
+                            a_input_map, a_output_map, a_ply, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
   return run<AppTraits3D>(a_config.value(),  a_proc.value(), a_gl.isSet(), a_logger.isSet(),
-                          a_input_map, a_output_map, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
+                          a_input_map, a_output_map, a_ply, a_bundle, a_ct_bundle, a_rounds, a_web.isSet());
 }

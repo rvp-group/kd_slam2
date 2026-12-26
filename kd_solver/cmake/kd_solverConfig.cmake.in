@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+# [claudio] set before find_dependency, that overwrites PACKAGE_PREFIX_DIR
+set(kd_solver_INCLUDE_DIRS "${PACKAGE_PREFIX_DIR}/include/kd_solver")
+set(kd_solver_LIBRARIES kd_solver::kd_solver)
+include(CMakeFindDependencyMacro)
+find_dependency(Eigen3)
+find_dependency(CXSparse)
+find_dependency(CHOLMOD)
+find_dependency(kd_core)
+include("${CMAKE_CURRENT_LIST_DIR}/kd_solverTargets.cmake")

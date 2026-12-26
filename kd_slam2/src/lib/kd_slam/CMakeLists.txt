@@ -1,5 +1,4 @@
 add_subdirectory(event)
-add_subdirectory(frame)
 add_subdirectory(tree)
 add_subdirectory(utils)
 add_subdirectory(motion_model)

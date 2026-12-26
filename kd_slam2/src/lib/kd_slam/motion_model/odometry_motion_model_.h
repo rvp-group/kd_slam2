@@ -50,7 +50,7 @@ namespace kd_slam {
         _integrator.sigma_nominal = double(param_sigma_nominal.constValue());
         _integrator.sigma_t = double(param_sigma_t.constValue());
         _integrator.sigma_r = double(param_sigma_r.constValue());
-        for (const auto& [ts, odom] : frame.odometries)
+        for (const auto& [ts, odom] : frame.odometries())
           _integrator.onOdometry(odom);
       }
 

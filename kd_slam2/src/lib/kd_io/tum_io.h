@@ -1,19 +1,33 @@
 #pragma once
-#include <iomanip>
-#include <string>
+#include <iostream>
 #include <map>
+#include <string>
 #include <Eigen/Geometry>
-#include "write_isometry_.h"
 
-// Read all poses from a text file.
-// Blank lines and lines starting with '#' are ignored.
-std::map<double, Eigen::Isometry3f> readTUM(const std::string& path);
+namespace kd_slam {
 
-// ---- TUM trajectory output -----------------------------------------------
+  // [claudio/gg] er TUM: legge, interpola, scrive. solo 3D, chi sta in 2D se arangia da se'
+  struct TumTraj {
+    using Isometry3f = Eigen::Isometry3f;
 
-template <typename IsometryT>
-static void writeTUM(std::ostream& os, double ts, const IsometryT& T) {
-  os << std::fixed << std::setprecision(9) << ts << " ";
-  kd_slam::writeIsometry3(os, T);
-  os << "\n";
+    struct Sample {
+      bool ok=false;
+      Isometry3f pose=Isometry3f::Identity();
+      Isometry3f delta=Isometry3f::Identity(); // moto ner intervallo che comincia a ts
+      double dt=0;                             // quanto dura, 0 si nun s'e' interpolato
+    };
+
+    std::map<double, Isometry3f> poses;
+
+    // noi ragionamo a inizio scan, certe GT (VBR) stanno a mezzo:
+    // la posa che loro chiameno t pe' noi e' lo scan partito a t+offset
+    void read(const std::string& filename, double time_offset=0.);
+
+    // ok=false si ts casca fori o in un buco piu' largo de gap_max
+    // sotto dt_min nun interpola, se pija la posa prima
+    Sample interpolate(double ts, double gap_max, double dt_min) const;
+
+    static void writePose(std::ostream& os, double ts, const Isometry3f& T);
+  };
+
 }

@@ -122,7 +122,11 @@ namespace kd_slam {
          << " nn: " << s.num_err_normal
          << " nf: " << s.num_err_fn
          << " pp: " << s.pert_pose_norm
-         << " pv: " << s.pert_vel_norm;
+         << " pv: " << s.pert_vel_norm
+         << " sc: " << s.score()
+         << " cv: " << s.coverage()
+         << " ov: " << s.overlap();
+        
       return os;
     }
 

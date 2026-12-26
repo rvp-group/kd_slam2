@@ -47,6 +47,20 @@ namespace kd_slam{
         return result;
       }
     }
+
+    // [claudio/gg] er contrario de toIsometry3f: in 2D spiana sur pavimento
+    template <typename IsometryType_>
+    IsometryType_ fromIsometry3f(const Eigen::Isometry3f& iso) {
+      using Scalar = typename IsometryType_::Scalar;
+      if constexpr (IsometryType_::Dim == 3) {
+        return iso.template cast<Scalar>();
+      } else {
+        IsometryType_ result = IsometryType_::Identity();
+        result.linear() = iso.linear().template topLeftCorner<2,2>().template cast<Scalar>();
+        result.translation() = iso.translation().template head<2>().template cast<Scalar>();
+        return result;
+      }
+    }
         
     /**
        fast atan2: taylor series of atan, x - x^3/3 + x^5/5 - ...

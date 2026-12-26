@@ -23,20 +23,21 @@ namespace kd_slam {
         cerr<< __PRETTY_FUNCTION__ << "frame " << match.moving_frame->ref() << " not in graph" << endl;
         throw std::runtime_error("male");
       }
-      PGOFactor f;
-      f.from_ref      = match.fixed_frame->ref();
-      f.to_ref        = match.moving_frame->ref();
-      f.Z_from_to     = match.pose;
-      f.Z_to_from     = f.Z_from_to.inverse();
-      f.omega_from_to = match.omega;
-      f.omega_to_from = GeometryTraits::transformOmega(f.omega_from_to, f.Z_from_to);
-      f.det_from_to   = f.omega_from_to.determinant();
-      f.det_to_from   = f.omega_to_from.determinant();
-      f.trans_lambda_min = match.trans_lambda_min;
-      f.stats         = match.stats;
-      f.coverage      = match.coverage;
-      f.type          = ft;
-      return std::make_shared<PGOFactor>(f);
+      // [cl/gg] er fattore e' quello der solver: se fa subito shared e se riempie, niente copie
+      auto f = std::make_shared<PGOFactor>();
+      f->setVariableId(0, match.fixed_frame->ref());
+      f->setVariableId(1, match.moving_frame->ref());
+      f->setMeasurement(match.pose);
+      f->Z_to_from     = f->measurement().inverse();
+      f->setInformationMatrix(match.omega);
+      f->omega_to_from = GeometryTraits::transformOmega(f->informationMatrix(), f->measurement());
+      f->det_from_to   = f->informationMatrix().determinant();
+      f->det_to_from   = f->omega_to_from.determinant();
+      f->trans_lambda_min = match.trans_lambda_min;
+      f->stats         = match.stats;
+      f->coverage      = match.coverage;
+      f->type          = ft;
+      return f;
     }
 
     template <typename T_>
@@ -49,12 +50,12 @@ namespace kd_slam {
                               const IsometryType& prior_z,
                               const PoseHessianType& prior_omega)
     {
-      Match m(from, to, from->pose_in_world.inverse()*to->pose_in_world);
+      Match m(from, to, from->estimate().inverse()*to->estimate());
       _local_aligner->setPosePrior(prior_ref,
                                    prior_z,
                                    prior_omega);
 
-      m.rematch(*_local_aligner, _slam_params.factor_thresholds, ft, true);
+      m.rematch(*_local_aligner, factorThresholds(), ft, true);
       _local_aligner->setPosePrior(IsometryType::Identity(),
                                    IsometryType::Identity(),
                                    PoseHessianType::Zero());
@@ -94,19 +95,19 @@ namespace kd_slam {
       if (! result)
         return result;
       if (_solver) {
-        f->solver_factor->compute(true, true);
-        _pending_chi2+=f->solver_factor->stats().chi;
+        f->compute(true, true);
+        _pending_chi2+=f->srrg2_solver::FactorBase::stats().chi;  // [cl/gg] er campo KD stats (ICP) nasconne stats() der solver
         _need_optimize |= (f->type != Odometry);
       }
-      pushEvent(std::make_shared<EventFactorAdded>(_floating_frame->ts,
-                                                   f->from_ref,
-                                                   f->to_ref,
-                                                   f->Z_from_to,
-                                                   f->omega_from_to,
+      pushEvent(std::make_shared<EventFactorAdded>(_floating_frame->ts(),
+                                                   f->fromRef(),
+                                                   f->toRef(),
+                                                   f->measurement(),
+                                                   f->informationMatrix(),
                                                    f->stats,
                                                    f->type,
                                                    (size_t)f.get()));
-      // std::cerr << "Add Factor, type: " << KDFactorTypeStr[f->type] << " | Omega det: " << f->omega_from_to.inverse().template block<3,3>(0,0).determinant() << endl;
+      // std::cerr << "Add Factor, type: " << KDFactorTypeStr[f->type] << " | Omega det: " << f->informationMatrix().inverse().template block<3,3>(0,0).determinant() << endl;
       return result;
     }
     

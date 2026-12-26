@@ -10,12 +10,7 @@ namespace kd_slam {
         return;
       if (!this->isActive() && !force)
         return;
-      if (!kd_factor)
-        throw std::runtime_error("MultiViewCTICPFactor: no kd_factor");
-
-      auto tree_fixed  = kd_factor->tree_fixed;
-      auto tree_moving = kd_factor->tree_moving;
-      auto cticp       = kd_factor->cticp;
+      // [cl/gg] er kd_factor era sempre this, mo' lo e' davvero
       if (!tree_fixed)  throw std::runtime_error("MultiViewCTICPFactor: no fixed cloud");
       if (!tree_moving) throw std::runtime_error("MultiViewCTICPFactor: no moving cloud");
       if (!cticp)       throw std::runtime_error("MultiViewCTICPFactor: no cticp engine");
@@ -35,8 +30,7 @@ namespace kd_slam {
 
       auto& m          = cticp->stats;
       
-      _enabled         = m.hitRatio() > kd_factor->disable_hit_ratio;
-      kd_factor->is_enabled = _enabled;
+      _enabled         = m.hitRatio() > disable_hit_ratio;
       _stats.chi       = m.chi2;
       _measurement_dim = m.numLeaves();
       _stats.inlier_count = m.num_inliers;

@@ -6,7 +6,7 @@ add_library(kd_slam_icp_2d
             icp.cpp
             typedefs.cpp)
             
-target_link_libraries(kd_slam_icp_2d ${srrg2_core_LIBRARIES})
+target_link_libraries(kd_slam_icp_2d ${kd_core_LIBRARIES})
 
 add_library(kd_slam_scanner_2d SHARED scanner.cpp)
 
@@ -20,13 +20,12 @@ add_library(kd_slam_slam_2d
 
 target_link_libraries(kd_slam_slam_2d
                       kd_slam_icp_2d
-                      kd_slam_frame
                       kd_io
                       kd_slam_event
                       kd_slam_utils
                       kd_slam_motion_model
-                      ${srrg2_core_LIBRARIES}
-                      ${srrg2_solver_LIBRARIES})
+                      ${kd_core_LIBRARIES}
+                      ${kd_solver_LIBRARIES})
 
 
 target_include_directories(kd_slam_icp_2d PUBLIC

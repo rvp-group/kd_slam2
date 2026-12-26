@@ -12,7 +12,8 @@ struct BossMessageReader : public MessageReader {
   std::shared_ptr<MessageBase> readOne() ;
   std::shared_ptr<MessageBase> readOne(const std::string& topic,
                                        uint64_t offset,
-                                       uint64_t stamp_ns) override;
+                                       uint64_t stamp_ns,
+                                       uint64_t stamp_tol_ns) override;
   std::unique_ptr<srrg2_core::Deserializer> deserializer=nullptr;
   bool end_reached=true;
 };

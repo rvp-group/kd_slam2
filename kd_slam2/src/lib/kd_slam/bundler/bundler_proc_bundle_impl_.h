@@ -42,16 +42,15 @@ namespace kd_slam {
       for (auto [ip, force_valid]: ba_factors) {
         auto from_frame = std::dynamic_pointer_cast<Frame>(_map->frame(ip.from_ref));
         auto to_frame   = std::dynamic_pointer_cast<Frame>(_map->frame(ip.to_ref));
-        MultiViewICPFactor fac;
-        fac.from_ref             = ip.from_ref;
-        fac.to_ref               = ip.to_ref;
-        fac.force_valid          = force_valid;
-        fac.is_enabled           = true;
-        fac.icp                  = _multi_icp_aligner.get();
-        fac.tree_fixed           = from_frame->tree.get();
-        fac.tree_moving          = to_frame->tree.get();
-        fac.disable_hit_ratio = force_valid ? -1.f : _ba_params.ba_disable_hit_ratio;
-        addFactor(std::make_shared<MultiViewICPFactor>(fac));
+        auto fac = std::make_shared<MultiViewICPFactor>();  // [cl/gg] shared subito, niente copie de fattori srrg2
+        fac->setVariableId(0, ip.from_ref);
+        fac->setVariableId(1, ip.to_ref);
+        fac->force_valid          = force_valid;
+        fac->icp                  = _multi_icp_aligner.get();
+        fac->tree_fixed           = from_frame->tree().get();
+        fac->tree_moving          = to_frame->tree().get();
+        fac->disable_hit_ratio = force_valid ? -1.f : param_ba_disable_hit_ratio.constValue();
+        addFactor(fac);
         ++num_added;
       }
       std::cerr << "added " << num_added << " ba factors" << std::endl;

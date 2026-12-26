@@ -37,11 +37,11 @@ namespace kd_slam{
         if(_last_ts<0) {
           _frame_duration=0;
         } else {
-          _frame_duration=frame.ts-_last_ts;
+          _frame_duration=frame.ts()-_last_ts;
         }
         handleLog();
         if (_log_stream) {
-          for (const auto& [ts,imu_entry]: frame.imus) {
+          for (const auto& [ts,imu_entry]: frame.imus()) {
             using namespace std;
             *_log_stream << "IMU    " << std::fixed << std::setprecision(9) << ts << " "
                          << std::setprecision(4)
@@ -49,7 +49,7 @@ namespace kd_slam{
                          << imu_entry.linear_acceleration.transpose() << endl;
           }
         }
-        _last_ts=frame.ts;
+        _last_ts=frame.ts();
       }
       virtual void reset() {
         _last_ts=-1;

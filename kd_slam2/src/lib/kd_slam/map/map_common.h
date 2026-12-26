@@ -23,44 +23,6 @@ namespace kd_slam {
     Scalar slack            = 1.5f;
   };
 
-  struct TrackerParams: public AlignThresholds{
-    using Scalar = AlignThresholds::Scalar;
-    Scalar max_kf_trans          = 3.0f;
-    Scalar max_kf_rot_rad        = 2*M_PI;
-  };
-
-  struct OptimizerParams {
-    using Scalar = float;
-    Scalar pgo_chi2_threshold     = 0.1f;
-    Scalar velocity_prior_info    = 1e3f;
-  };
-
-  struct BAParams {
-    using Scalar = float;
-    Scalar ba_range                = 10.f;
-    Scalar ba_disable_hit_ratio = 0.3f;
-    // {{inlier_ratio, score, coverage, overlap}, chi2_spatial, min_hops, max_hops, slack}
-    MatchThresholds cure_thresholds             = {{0.3f, 3.f,  0.5f, 0.f}, 100.f, -1, -1, 0.f};
-  };
-
-  struct SLAMParams {
-    using Scalar = float;
-    // {{inlier_ratio, score, coverage, overlap}, chi2_spatial, min_hops, max_hops, slack}
-    MatchThresholds relocalize_thresholds       = {{0.7f, 0.1f, 0.0f, 0.f}, 100.f, -1,  5, 1.5f};
-    MatchThresholds loop_thresholds             = {{0.7f, 0.1f, 0.5f, 0.f}, 100.f, 20, -1, 1.5f};
-    MatchThresholds factor_thresholds           = {{0.1f, 0.1f, 0.0f, 0.f}, 100.f, -1, -1, 0.5f};
-    MatchThresholds loop_factor_thresholds      = {{0.3f, 0.1f, 0.0f, 0.f, 0.f, 0.3f}, 100.f, -1, -1, 0.5f};
-    Scalar loop_max_orientation_rad             = (M_PI / 180.f) * 10.f;
-    Scalar loop_consensus_max_orientation_rad   = (M_PI / 180.f) * 10.f;
-    Scalar loop_consensus_max_translation       = 0.5;
-    //Scalar loop_max_translation               = 10.f;
-    Scalar loop_icp_consensus_max_translation   = 0.1;
-    Scalar loop_icp_consensus_max_orientation_rad = 2*M_PI/180.;
-    Scalar loop_icp_consensus_arm_ratio         = 10.f;
-    Scalar covariance_propagate_trans_cond_diag = 0.05f;
-    Scalar covariance_propagate_rot_cond_diag   = 0.001f;
-  };
-
   enum KDFactorType {
     Odometry,
     Relocalize,

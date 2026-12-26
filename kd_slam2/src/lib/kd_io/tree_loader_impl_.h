@@ -11,7 +11,7 @@ namespace kd_slam {
  
 
   template <typename NodeType_>
-  std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
+  std::shared_ptr<typename TreeLoader_<NodeType_>::FramePayload>
   TreeLoader_<NodeType_>::getFrame(const std::string& topic,
                                    uint64_t offset,
                                    uint64_t stamp_ns) {
@@ -28,9 +28,10 @@ namespace kd_slam {
   }
 
   template <typename NodeType_>
-  std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
+  std::shared_ptr<typename TreeLoader_<NodeType_>::FramePayload>
   TreeLoader_<NodeType_>::fromInternalCloudMsg(std::shared_ptr<Message_<TreeLoader_<NodeType_>::InternalCloudData>> msg) {
     using namespace std;
+    
     using PointType = typename NodeType_::PointType;
     double ts = msg->header.stamp_ns * 1e-9;
     auto generator = param_generator.constValue();
@@ -39,72 +40,30 @@ namespace kd_slam {
     auto& pts = msg->points;
     if (pts.empty()) return nullptr;
     if (on_cloud) on_cloud(pts, ts);
-    if (!generator) return nullptr; 
-    auto frame        = std::make_shared<FrameTree>();
-    frame->ts         = ts;
-    frame->stamp_ns   = msg->log_stamp_ns;
-    frame->bag_offset = msg->file_offset;
-    frame->points     = std::make_shared<std::vector<PointType>>(msg->points);
-    auto t0 = utils::getNow();
-    auto tree_cpu = generator->makeTree(*frame->points);
-    t_tree = utils::getDurationMs(t0);
-    t_tree_cum+=t_tree;
-    if (!tree_cpu) return nullptr;
-    frame->tree       = tree_cpu;
-    frame->topic      = msg->topic;
-    frame->normals    = std::make_shared<std::vector<VectorType>>();
-    tree_cpu->getNormals(*frame->normals);
-
-    if (writer) {
-      Message_<TreeDataType> wrapped;
-      static_cast<TreeDataType&>(wrapped) = toMessage(*tree_cpu, msg->header, msg->topic);
-      writer->write(param_out_topic.constValue(), msg->header.stamp_ns, wrapped);
-    }
-    return frame;
-  }
-
-  template <typename NodeType_>
-  std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
-  TreeLoader_<NodeType_>::fromCloudMsg(std::shared_ptr<Message_<PointCloudDataType>> msg) {
-    using namespace std;
-    using PointType = typename NodeType_::PointType;
-
-    double ts = msg->header.stamp_ns * 1e-9;
-    auto voxelizer = param_voxelizer.constValue();
-    auto generator = param_generator.constValue();
-    auto writer    = param_writer.constValue();
-
-    auto pts = toPointsVector<PointTraits>(static_cast<const PointCloudDataType&>(*msg), -1);
-    if (pts.empty()) return nullptr;
-
+    auto frame        = std::make_shared<FramePayload>();
     auto t0 = utils::getNow();
 
-    applyVerticalAngleCorrection(pts);
-    
-    if (voxelizer)
-      pts = voxelizer->voxelize(pts);
-    t_vox += utils::getDurationMs(t0);
-    t_vox_cum += t_vox;
-    if (pts.empty()) return nullptr;
-
-    if (on_cloud) on_cloud(pts, ts);
-    if (!generator) return nullptr; 
-    t0 = utils::getNow();
-    
-    auto frame        = std::make_shared<FrameTree>();
     frame->ts         = ts;
     frame->stamp_ns   = msg->log_stamp_ns;
     frame->bag_offset = msg->file_offset;
     frame->topic      = msg->topic;
     frame->points     = std::make_shared<std::vector<PointType>>(pts);
     frame->normals    = std::make_shared<std::vector<VectorType>>();
-    auto tree_cpu = generator->makeTree(*frame->points);
-    t_tree += utils::getDurationMs(t0);
-    t_tree_cum += t_tree;
-    if (!tree_cpu) return nullptr;
-    frame->tree       = tree_cpu;
 
+    
+    if (!generator) {
+      return frame; 
+    }
+
+    auto tree_cpu = generator->makeTree(*frame->points);
+    t_tree = utils::getDurationMs(t0);
+    t_tree_cum+=t_tree;
+    
+    if (!tree_cpu)
+      return nullptr;
+    frame->tree       = tree_cpu;
     tree_cpu->getNormals(*frame->normals);
+
     if (writer) {
       Message_<TreeDataType> wrapped;
       static_cast<TreeDataType&>(wrapped) = toMessage(*tree_cpu, msg->header, msg->topic);
@@ -114,9 +73,37 @@ namespace kd_slam {
   }
 
   template <typename NodeType_>
-  std::shared_ptr<typename TreeLoader_<NodeType_>::FrameTree>
+  std::shared_ptr<Message_<typename TreeLoader_<NodeType_>::InternalCloudData>>
+  TreeLoader_<NodeType_>::preprocessCloudMsg(const Message_<PointCloudDataType>& msg) {
+    auto out = std::make_shared<Message_<InternalCloudData>>();
+    out->header       = msg.header;
+    out->topic        = msg.topic;
+    out->log_stamp_ns = msg.log_stamp_ns;
+    out->file_offset  = msg.file_offset;
+    if (msg.points.empty())
+      return out;
+    out->points = toPointsVector<PointTraits>(static_cast<const PointCloudDataType&>(msg), -1);
+    applyVerticalAngleCorrection(out->points);
+    auto t0 = utils::getNow();
+    if (auto voxelizer = param_voxelizer.constValue())
+      out->points = voxelizer->voxelize(out->points);
+    t_vox = utils::getDurationMs(t0);
+    t_vox_cum += t_vox;
+    return out;
+  }
+
+  template <typename NodeType_>
+  std::shared_ptr<typename TreeLoader_<NodeType_>::FramePayload>
+  TreeLoader_<NodeType_>::fromCloudMsg(std::shared_ptr<Message_<PointCloudDataType>> msg) {
+    using namespace std;
+    auto out=preprocessCloudMsg(*msg);
+    return fromInternalCloudMsg(out);
+  }
+
+  template <typename NodeType_>
+  std::shared_ptr<typename TreeLoader_<NodeType_>::FramePayload>
   TreeLoader_<NodeType_>::fromTreeMsg(std::shared_ptr<Message_<TreeDataType>> msg) {
-    auto frame        = std::make_shared<FrameTree>();
+    auto frame        = std::make_shared<FramePayload>();
     frame->ts         = msg->header.stamp_ns * 1e-9;
     frame->stamp_ns   = msg->log_stamp_ns;
     frame->bag_offset = msg->file_offset;
@@ -246,29 +233,10 @@ namespace kd_slam {
   template <typename NodeType_>
   void TreeLoader_<NodeType_>::_voxelizer_runner(){
     pthread_setname_np(pthread_self(), "voxelizer");
-
-
-    auto voxelizer = param_voxelizer.constValue();
-    t_vox=0;
-    t_vox_cum=0;
     std::shared_ptr<MessageBase> anon_msg;
     while (_reader_queue.pop(anon_msg) && anon_msg) {
       if (auto msg = std::dynamic_pointer_cast<Message_<PointCloudDataType>>(anon_msg)) {
-        auto out_msg=std::shared_ptr<Message_<InternalCloudData> > (new Message_<InternalCloudData>);
-        out_msg->header=msg->header;
-        if (msg->points.empty()) {
-          _voxelizer_queue.push(out_msg);
-          continue;
-        }
-        out_msg->points = toPointsVector<PointTraits>(static_cast<const PointCloudDataType&>(*msg), -1);
-
-        applyVerticalAngleCorrection(out_msg->points);
-        
-        auto t0 = utils::getNow();
-        if (voxelizer)
-          out_msg->points = voxelizer->voxelize(out_msg->points);
-        t_vox = utils::getDurationMs(t0);
-        t_vox_cum += t_vox;
+        auto out_msg=preprocessCloudMsg(*msg);
         anon_msg=out_msg;
       } 
       _voxelizer_queue.push(std::move(anon_msg));
@@ -348,7 +316,7 @@ namespace kd_slam {
           pushEvent(ev);
           t_read_msg=0;
 
-          if (_frame_queue) _frame_queue->push(f);
+          if (_frame_queue) _frame_queue->push(std::move(f));  // [claudio] prima er cast a FrameBase ce regalava un temporaneo, mo serve er move
         }
         continue;
       }

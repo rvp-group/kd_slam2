@@ -28,12 +28,13 @@ size_t Node_<Traits_>::splitRange(typename Traits_::PointType* _points) const{
 template <typename Traits_>
 template <typename LabelPolicy_>
 Node_<Traits_>::Node_(typename Traits_::PointType* points,
-                          NodeType* nodes,
-                          std::atomic<int>& idx,
-                          const size_t start_range,
-                          const size_t end_range,
-                          const LabelPolicy_& policy,
-                          const typename LabelPolicy_::LabelPolicyMetadata* parent_metadata):
+                      NodeType* nodes,
+                      std::atomic<int>& idx,
+                      const size_t start_range,
+                      const size_t end_range,
+                      const int assigned_idx,
+                      const LabelPolicy_& policy,
+                      const typename LabelPolicy_::LabelPolicyMetadata* parent_metadata):
   _idx_left(-1),
   _idx_right(-1)
 {
@@ -42,7 +43,7 @@ Node_<Traits_>::Node_(typename Traits_::PointType* points,
   _idx_end=end_range;
 
   typename LabelPolicy_::LabelPolicyMetadata metadata;
-  policy.fillMetadata(metadata, *this, points, parent_metadata);
+  policy.fillMetadata(metadata, assigned_idx, *this, points, parent_metadata);
 
   if (! metadata.is_node) {
     return;
@@ -55,7 +56,7 @@ Node_<Traits_>::Node_(typename Traits_::PointType* points,
     if (s==e)
       return -1;
     int ret=++idx;
-    nodes[ret]=NodeType(points, nodes, idx, s, e, policy, parent_metadata);
+    nodes[ret]=NodeType(points, nodes, idx, s, e, ret, policy, parent_metadata);
     return ret;
   };
 

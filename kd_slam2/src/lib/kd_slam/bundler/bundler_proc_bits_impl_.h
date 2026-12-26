@@ -21,9 +21,8 @@ namespace kd_slam {
         for (int i=Dim; i<PerturbationPoseType::RowsAtCompileTime; ++i)
           n(i)*=r_sigma;
         IsometryType iso_n=NodeType::GeometryTraits::expmap(n);
-        if (f->solver_variable->status()!=VariableBase::Fixed) {
-          f->pose_in_world=f->pose_in_world*iso_n;
-          f->solver_variable->setEstimate(f->pose_in_world);
+        if (f->status()!=VariableBase::Fixed) {
+          f->setEstimate(f->estimate()*iso_n);
         } 
       }
       pushFrameEvents();
@@ -41,8 +40,8 @@ namespace kd_slam {
           n(i)*=tv_sigma;
         for (int i=Dim; i<PerturbationPoseType::RowsAtCompileTime; ++i)
           n(i)*=rv_sigma;
-        if (f->solver_variable->status()!=VariableBase::Fixed) {
-          f->tree->applyVelocitiesInPlace(n);
+        if (f->status()!=VariableBase::Fixed) {
+          f->tree()->applyVelocitiesInPlace(n);
         }
       }
       pushFrameEvents(); 
@@ -54,13 +53,17 @@ namespace kd_slam {
       if (!_param_changed)
         return;
       BaseType::syncParams();
-      _ba_params.ba_range               = param_ba_range.constValue();
-      _ba_params.ba_disable_hit_ratio = param_ba_disable_hit_ratio.constValue();
       _multi_icp_aligner   = std::dynamic_pointer_cast<ICPType>(param_multi_icp_aligner.constValue());
       _multi_cticp_aligner = std::dynamic_pointer_cast<CTICPType>(param_multi_cticp_aligner.constValue());
-      _ba_params.cure_thresholds.min_score=param_cure_min_score.constValue();
-      _ba_params.cure_thresholds.min_inlier_ratio=param_cure_min_inlier_ratio.constValue();
       
+    }
+
+    // [cl/gg] er pacco de soje pe'r cure, fatto ar volo dai PARAM
+    template <typename T_>
+    MatchThresholds BundlerProc_<T_>::cureThresholds() const {
+      // {{inlier_ratio, score, coverage, overlap}, chi2_spatial, min_hops, max_hops, slack}
+      return {{param_cure_min_inlier_ratio.constValue(), param_cure_min_score.constValue(), 0.5f, 0.f},
+              100.f, -1, -1, 0.f};
     }
 
     template <typename T_>
@@ -70,8 +73,8 @@ namespace kd_slam {
         return result;
       ICPStats empty{};
       pushEvent(std::make_shared<EventFactorAdded>(0,
-                                                   f->from_ref,
-                                                   f->to_ref,
+                                                   f->fromRef(),
+                                                   f->toRef(),
                                                    IsometryType::Identity(),
                                                    PoseHessianType::Identity(),
                                                    empty,
@@ -87,8 +90,8 @@ namespace kd_slam {
         return result;
       ICPStats empty{};
       pushEvent(std::make_shared<EventFactorAdded>(0,
-                                                   f->from_ref,
-                                                   f->to_ref,
+                                                   f->fromRef(),
+                                                   f->toRef(),
                                                    IsometryType::Identity(),
                                                    PoseHessianType::Identity(),
                                                    empty,
@@ -103,10 +106,10 @@ namespace kd_slam {
       if (!result)
         return result;
       pushEvent(std::make_shared<EventFactorAdded>(0,
-                                                   f->from_ref,
-                                                   f->to_ref,
-                                                   f->Z_from_to,
-                                                   f->omega_from_to,
+                                                   f->fromRef(),
+                                                   f->toRef(),
+                                                   f->measurement(),
+                                                   f->informationMatrix(),
                                                    f->stats,
                                                    f->type,
                                                    (size_t)f.get()));

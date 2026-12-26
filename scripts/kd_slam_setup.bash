@@ -4,7 +4,7 @@
 
 # --- User-editable -----------------------------------------------------------
 unset KD_SLAM_ROS_WORKSPACE KD_SLAM_TEST
-export KD_SLAM_ROS_WORKSPACE=$HOME/workspaces/srrg2_ros2
+export KD_SLAM_ROS_WORKSPACE=$HOME/ws
 export KD_SLAM_TEST=$HOME/kd_slam
 # -----------------------------------------------------------------------------
 
@@ -32,4 +32,4 @@ if [ -f /.dockerenv ] && [ ! -f /dl.conf ] && [ -f "$KD_SLAM_CONFIGS/dl.conf" ];
   echo "kd_slam_setup: copied dl.conf to /dl.conf (docker)"
 fi
 
-alias confviz='$KD_SLAM_ROS_WORKSPACE_INSTALL/srrg2_config_visualizer/bin/app_node_editor'
+alias confviz='$KD_SLAM_ROS_WORKSPACE_INSTALL/kd_confviz/bin/app_node_editor'

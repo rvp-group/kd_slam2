@@ -67,7 +67,7 @@ namespace kd_slam {
       _nodes_ptr=&_nodes_storage[0];
 
       std::atomic<int> idx=0;
-      _nodes_storage[0]=NodeType(_points_ptr, _nodes_ptr, idx, 0, _num_points, policy);
+      _nodes_storage[0]=NodeType(_points_ptr, _nodes_ptr, idx, 0, _num_points, 0, policy);
 
       KDTreeBase::root_eigenvectors.setZero();
       KDTreeBase::root_eigenvalues.setZero();
@@ -75,7 +75,7 @@ namespace kd_slam {
       _num_nodes=idx+1;
       if (_num_nodes) {
         typename PolicyType_::LabelPolicyMetadata metadata;
-        policy.fillMetadata(metadata, _nodes_storage[0], _points_ptr, 0);
+        policy.fillMetadata(metadata, 0, _nodes_storage[0], _points_ptr, 0);
         KDTreeBase::root_eigenvectors=metadata.eigenvectors;
         // ensure the eigenvector matrix has positive determinant;
         if (KDTreeBase::root_eigenvectors.determinant()<0) {
@@ -168,9 +168,9 @@ namespace kd_slam {
        The resulting tree is smaller or equal to the original one
     */
     template <typename PredicateType_>
-    int prune(const PredicateType_& predicate) {
+    std::vector<int> prune(const PredicateType_& predicate) {
       if (! numNodes())
-        return 0;
+        return std::vector<int>();
       int new_root=_prune(0, predicate);
       if (new_root<0) {
         _num_nodes=0;
@@ -183,7 +183,7 @@ namespace kd_slam {
       recomputeLeaves();
       _nodes_storage.shrink_to_fit();
       _nodes_ptr=_nodes_storage.data();
-      return perm.size();
+      return perm;
     }
 
     void getNormals(std::vector<VectorType>& normals) const override;

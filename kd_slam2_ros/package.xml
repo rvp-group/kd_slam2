@@ -9,8 +9,8 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
-  <depend>srrg2_core</depend>
-  <depend>srrg2_solver</depend>
+  <depend>kd_core</depend>
+  <depend>kd_solver</depend>
   <depend>kd_slam2</depend>
   <depend>kd_slam2_msgs</depend>
   <depend>rclcpp</depend>
@@ -20,6 +20,10 @@
   <depend>sensor_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>tf2_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>rosgraph_msgs</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

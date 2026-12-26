@@ -7,8 +7,8 @@ namespace kd_slam {
 
     template <typename Node_>
     void MopProjective_<Node_>::_resizeImages(const CoordinateType& sizes,
-                                                     const FCoordinateType& amin,
-                                                     const FCoordinateType& amax) {
+                                              const FCoordinateType& amin,
+                                              const FCoordinateType& amax) {
       img2.resize(sizes, amin, amax);
     }
 

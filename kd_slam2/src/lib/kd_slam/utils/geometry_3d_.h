@@ -40,6 +40,12 @@ namespace kd_slam{
       __CUDA_EXPORT_INLINE__
       static MatrixType rodrigues(const VectorType& w);
 
+      // [claudio/gg] l'asse pijato da la parte simmetrica: b = colonna k de (R+R^T)/2 - cos*I = (1-cos) n_k n.
+      // [claudio/gg] ax = 2 sin n vicino a pi more, b no: vince er piu' lungo. true = ha vinto b (gia' cor segno giusto)
+      __CUDA_EXPORT_INLINE__
+      static bool symmetricAxis(VectorType& b, int& k, Scalar& sign,
+                                const MatrixType& R, const VectorType& ax, Scalar cos_a);
+
       // SO(3) logarithm: returns axis-angle vector w s.t. rodrigues(w) = R
       __CUDA_EXPORT_INLINE__
       static VectorType logSO3(const MatrixType& R);

@@ -30,6 +30,7 @@ namespace kd_io {
     using MessagePointCloudXYZT=Message_<PointCloudXYZTData>;
     using MessagePointCloudXYT=Message_<PointCloudXYTData>;
     using MessagePointCloud2=Message_<PointCloud2Data>;
+    using MessagePointCloudXYZTOrganized=Message_<PointCloudXYZTOrganizedData>;
     using MessageKDDescriptor=Message_<KDDescriptorData>;
     using MessageKDTree2f=Message_<KDTreeData2f>;
     using MessageKDTree3f=Message_<KDTreeData3f>;
@@ -41,6 +42,7 @@ namespace kd_io {
     BOSS_REGISTER_CLASS(MessagePointCloudXYZT);
     BOSS_REGISTER_CLASS(MessagePointCloudXYT);
     BOSS_REGISTER_CLASS(MessagePointCloud2);
+    BOSS_REGISTER_CLASS(MessagePointCloudXYZTOrganized);
     BOSS_REGISTER_CLASS(MessageKDDescriptor);
     BOSS_REGISTER_CLASS(MessageKDTree2f);
     BOSS_REGISTER_CLASS(MessageKDTree3f);

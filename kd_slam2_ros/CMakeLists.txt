@@ -11,8 +11,8 @@ add_definitions(-D__host__=/**/ -D__device__=/**/)
 
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)
-find_package(srrg2_core REQUIRED)
-find_package(srrg2_solver REQUIRED)
+find_package(kd_core REQUIRED)
+find_package(kd_solver REQUIRED)
 find_package(kd_slam2 REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rosbag2_cpp REQUIRED)
@@ -21,12 +21,16 @@ find_package(rosbag2_storage REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(tf2_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(kd_slam2_msgs REQUIRED)
+find_package(rosgraph_msgs REQUIRED)
 
 include_directories(
   ${EIGEN3_INCLUDE_DIR}
-  ${srrg2_core_INCLUDE_DIRS}
-  ${srrg2_solver_INCLUDE_DIRS}
+  ${kd_core_INCLUDE_DIRS}
+  ${kd_solver_INCLUDE_DIRS}
 )
 
 add_subdirectory(src)

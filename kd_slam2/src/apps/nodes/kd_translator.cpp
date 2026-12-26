@@ -1,13 +1,12 @@
 #include <iostream>
 #include <string>
-#include "kd_app_common_.h"
 #include "srrg_system_utils/parse_command_line.h"
 #include "srrg_system_utils/system_utils.h"
 #include "srrg_property/property_container_manager.h"
+#include "srrg_config/configurable_manager.h"
 #include "kd_io/reader_factory.h"
 
 using namespace srrg2_core;
-using namespace kd_io;
 
 const char* banner[] = {
   "kd_translator: converts messages between ros and boss",

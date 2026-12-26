@@ -5,6 +5,10 @@ namespace kd_slam{
 
     template <typename NodeType_>
     MapFrameCollector_<NodeType_>::MapFrameCollector_(){
+      // [cl/gg] pe' chi gira in coda (setCapacity != 0): er frame finisce co' EvProc
+      is_frame_end = [](const EventBasePtr& e) {
+        return std::dynamic_pointer_cast<EvProc>(e) != nullptr;
+      };
       registerCallback<EvAdded>([this](std::shared_ptr<EvAdded> ev_) {
         if (ev_->reason==FrameAddedMop) {
           if (keep_geometry) {
@@ -61,7 +65,10 @@ namespace kd_slam{
       });
 
       registerCallback<EvFacCh>([this](std::shared_ptr<EvFacCh> ev) {
-        _factors_map[ev->key]->is_enabled=ev->enabled;
+        auto it=_factors_map.find(ev->key);
+        if (it==_factors_map.end())
+          throw std::runtime_error("MapFrameCollector| EvFacCh on unknown factor");  // [cl/gg] chiave che manca = bum
+        it->second->is_enabled=ev->enabled;
       });
 
       registerCallback<EvVel>([this](std::shared_ptr<EvVel> ev) {
@@ -74,6 +81,7 @@ namespace kd_slam{
         _keyframes.clear();
         _velocities.clear();
         _factors.clear();
+        _factors_map.clear();  // [cl/gg] mancava: er viewer dopo un reset ridisegnava i fattori vecchi
         _current.reset();
       });
 

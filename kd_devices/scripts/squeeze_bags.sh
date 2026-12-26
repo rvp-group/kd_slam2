@@ -18,7 +18,7 @@
 
 DRY=0
 [ "$1" = "-n" ] && DRY=1
-CONF=${CONF:-$HOME/workspaces/kd_slam2/kd_devices/configs/kd_squeezer.conf}
+CONF=${CONF:-${KD_SLAM_ROS_WORKSPACE:-$HOME/ws}/src/kd_slam2/kd_devices/configs/kd_squeezer.conf}
 TOPIC=${TOPIC:-/ouster/points}
 
 # message count of TOPIC in a bag's metadata.yaml

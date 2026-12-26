@@ -1,8 +1,7 @@
 #!/bin/bash
 # kd_runme.sh -- run the KD-SLAM pipeline on a dataset
 #
-# Usage: kd_runme.sh convert
-#        kd_runme.sh <variant> [run|eval|kittify]
+# Usage: kd_runme.sh <variant> [run|eval|heat|kittify]
 #
 # Variants: slam_icp  slam_cticp
 #           slam_icp_ba  slam_cticp_ba
@@ -16,8 +15,9 @@
 #   SEQUENCES -- space-separated sequence list
 #
 # Config control:
-#   SLAM_CONF   -- slam config, required by convert and run (no default)
+#   SLAM_CONF   -- slam config, required by run (no default)
 #   BUNDLE_CONF -- bundle config, required by the ba variants (no default)
+#   TUMTOOL_CONF, MESHER_CONF -- required by heat (no default)
 #   READER_CONF -- optional reader config passed with -r (e.g. r_bag.conf for mcap)
 #   see run_all.sh for one block per dataset
 
@@ -31,11 +31,6 @@ fi
 VARIANT=${1:-slam_icp}
 PHASE=${2:-run}
 
-if [ "$VARIANT" = "convert" ]; then
-  PHASE=convert
-  VARIANT=slam_icp
-fi
-
 _WS=${KD_SLAM_ROS_WORKSPACE_INSTALL:-~/ws/install}
 INSTALL=${INSTALL:-$_WS/kd_slam2}
 _KD=${KD_SLAM_TEST:-~/kd_slam}
@@ -47,7 +42,8 @@ RESULTS=${RESULTS:-$_KD/results}
 RUNNER=$INSTALL/bin/kd_slam
 LOADER=$INSTALL/bin/kd_bundler
 REPLAYER=$INSTALL/bin/kd_map_replay
-CONVERTER=$INSTALL/bin/kd_converter
+TUMTOOL=$INSTALL/bin/kd_tumtool
+MESHER=$INSTALL/bin/kd_mesher
 TRAJ_COMPARE=${TRAJ_COMPARE:-$_WS/kd_eval_tools/lib/kd_eval_tools/traj_compare}
 TUM2POSES=${TUM2POSES:-$_WS/kd_eval_tools/lib/kd_eval_tools/kitti_tum2poses}
 
@@ -64,33 +60,20 @@ case $VARIANT in
   *)
     echo "Unknown variant: $VARIANT"
     echo "Variants: slam_icp slam_cticp slam_icp_ba slam_cticp_ba slam_icp_ba_ctba slam_cticp_ba_ctba"
-    echo "Phases:   run (default) | eval | kittify"
+    echo "Phases:   run (default) | eval | heat | kittify"
     exit 1 ;;
 esac
 
-[ "$PHASE" = "convert" ] && STAGE=convert
-
 # ---------- map naming ----------
-slam_map()  { echo "${RESULTS}/$1/$1_${SLAM_MODE}"; }
-ba_map()    { echo "${RESULTS}/$1/$1_${SLAM_MODE}_ba"; }
-ctba_map()  { echo "${RESULTS}/$1/$1_${SLAM_MODE}_ba_ctba"; }
+slam_map()  { echo "${RESULTS}/$1/$1_${SLAM_MODE}_map.boss"; }
+ba_map()    { echo "${RESULTS}/$1/$1_${SLAM_MODE}_ba_map.boss"; }
+ctba_map()  { echo "${RESULTS}/$1/$1_${SLAM_MODE}_ba_ctba_map.boss"; }
 kf_file()   { echo "${RESULTS}/$1/$1_${SLAM_MODE}.kf"; }
 tum_file()  { echo "${RESULTS}/$1/$1_${VARIANT}.tum"; }
 
-run_convert() {
-  local seq=$1
-  local bag=$BAGS/$seq
-  local out=$BAGS/${seq}_tree
-  [ -d "$bag" ] || { echo "SKIP $seq: bag not found at $bag"; return; }
-  [ -d "$out" ] && { echo "SKIP $seq: $out already exists"; return; }
-  local conf=${SLAM_CONF:?SLAM_CONF not set}
-  echo "=== seq $seq: converting ==="
-  $CONVERTER -c $conf -i $bag -o $out 2>&1 | tee $BAGS/${seq}_convert.log
-}
-
 delete_map() {
-  rm -f "${1}_map.boss" "${1}_map.mcap"
-  rm -rf "${1}_map_kd"
+  rm -f "${1}"
+  rm -rf "${1}.d"
 }
 
 # [claudio] VBR gt is referenced to mid-scan: shift the estimate by half a sensor period
@@ -135,8 +118,8 @@ run_ba() {
   local in=$(slam_map $seq)
   local out=$(ba_map $seq)
   local bconf=${BUNDLE_CONF:?BUNDLE_CONF not set}
-  if [ ! -f "${in}_map.boss" ]; then
-    echo "SKIP $seq: ${in}_map.boss not found"; return
+  if [ ! -f "${in}" ]; then
+    echo "SKIP $seq: ${in} not found"; return
   fi
   delete_map $out
   echo "=== seq $seq: ICP bundle ==="
@@ -149,8 +132,8 @@ run_ctba() {
   local in=$(ba_map $seq)
   local out=$(ctba_map $seq)
   local bconf=${BUNDLE_CONF:?BUNDLE_CONF not set}
-  if [ ! -f "${in}_map.boss" ]; then
-    echo "SKIP $seq: ${in}_map.boss not found"; return
+  if [ ! -f "${in}" ]; then
+    echo "SKIP $seq: ${in} not found"; return
   fi
   delete_map $out
   echo "=== seq $seq: CT bundle ==="
@@ -169,8 +152,8 @@ run_replay() {
   if [ ! -f "$kf" ]; then
     echo "SKIP $seq: $kf not found"; return
   fi
-  if [ ! -f "${final_map}_map.boss" ]; then
-    echo "SKIP $seq: ${final_map}_map.boss not found"; return
+  if [ ! -f "${final_map}" ]; then
+    echo "SKIP $seq: ${final_map} not found"; return
   fi
   echo "=== seq $seq: replay -> $(tum_file $seq) ==="
   $REPLAYER -is $kf -im $final_map -ot $(tum_file $seq) \
@@ -180,7 +163,6 @@ run_replay() {
 process() {
   local seq=$1
   case $STAGE in
-    convert) run_convert $seq ;;
     slam)    run_slam $seq ;;
     ba)      run_ba $seq; run_replay $seq ;;
     ctba)    run_ctba $seq; run_replay $seq ;;
@@ -210,6 +192,50 @@ do_eval() {
   echo "=== Eval done ==="
 }
 
+# ---------- heat (where there is a gt) ----------
+# [claudio/gg] la calura cor mesh, pe' noi e pe' la GT: stessa bag, stesso metro
+heat_one() {
+  local input=$1 tum=$2 shift=$3 out=$4
+  rm -f "${out}.rel" "${out}.rel_heat.ply" "${out}_mesh.ply"
+  $TUMTOOL -c $TUMTOOL_CONF -i $input ${READER_CONF:+-r $READER_CONF} \
+      -it "$tum" -to $shift -m 1 -or "${out}.rel" \
+    2>&1 | tee "${out}.log"
+  if [ ! -f "${out}.rel_heat.ply" ]; then
+    echo "SKIP mesh: ${out}.rel_heat.ply not found"; return
+  fi
+  $MESHER -c $MESHER_CONF -i "${out}.rel_heat.ply" -o "${out}_mesh.ply" \
+    2>&1 | tee -a "${out}.log"
+}
+
+do_heat() {
+  : ${TUMTOOL_CONF:?TUMTOOL_CONF not set} ${MESHER_CONF:?MESHER_CONF not set}
+  local heat_dir=$RESULTS/heat/$VARIANT
+  mkdir -p "$heat_dir"
+  local n=0
+  for seq in $SEQUENCES; do
+    local tum=$(tum_file $seq)
+    local gt=$GT/${seq}_gt.tum
+    local input=$BAGS/$seq           # raw scans, the trees have no points
+    [ -d "$input" ] || input=$input.boss
+    if [ ! -e "$input" ]; then
+      echo "SKIP $seq: no bag or boss found"; continue
+    fi
+    if [ ! -f "$gt" ]; then
+      echo "SKIP $seq: GT not found at $gt"; continue
+    fi
+    if [ ! -f "$tum" ]; then
+      echo "SKIP $seq: estimate not found"; continue
+    fi
+    echo "=== $seq: heat ==="
+    heat_one $input "$tum" 0 "$heat_dir/${seq}_kd"
+    # ts_shift moves the estimate onto the gt, here the gt goes onto the scans: sign flipped
+    heat_one $input "$gt" $(ts_shift $seq | awk '{print $1 ? -$1 : 0}') "$heat_dir/${seq}_gt"
+    ((n++)) || true
+  done
+  echo "Heat of $n sequences -> $heat_dir"
+  echo "=== Heat done ==="
+}
+
 # ---------- kittify (KITTI submission only) ----------
 do_kittify() {
   local sub_dir=$RESULTS/submission/$VARIANT
@@ -236,6 +262,7 @@ do_kittify() {
 # ---------- main ----------
 case $PHASE in
   eval)    do_eval;    exit 0 ;;
+  heat)    do_heat;    exit 0 ;;
   kittify) do_kittify; exit 0 ;;
 esac
 

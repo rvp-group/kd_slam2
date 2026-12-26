@@ -1,5 +1,79 @@
 # Changelog
 
+## v2.7 "quinto quarto" (offal)
+What is left of the beast once the noble cuts are sold. In Rome it is the best part.
+
+- self contained: no srrg2, one clone and one build
+- from a trajectory to a mesh
+- a tool that checks any trajectory against its own scans, no ground truth needed
+
+### Packages
+- self contained: srrg2_core and srrg2_solver are not needed any longer.
+  The parts in use are now in this repo: kd_core (boss, properties, configurables,
+  geometry) and kd_solver (factor graph, solver). One clone, one build
+- class names, namespaces and include paths are unchanged: configs still load,
+  unless they name a class that did not make it (LM, LDL, ...)
+- kd_confviz: the config visualizer, moved here from srrg2_config_visualizer.
+  The Run/Kill menu is gone (it worked on the old srrg messages only)
+- docker: no srrg stage, fewer packages
+- upgrading: remove the srrg2 packages from the workspace, delete build, install and
+  your old ~/dl.conf, source kd_slam_setup.bash, rebuild (see docs/BUILD.md)
+
+### Map
+- the map IS the srrg2 factor graph: Map_::Frame is the pose variable,
+  Map_::PGOFactor the pgo factor, the multiview factors are solver factors;
+  frames() and kdFactors() are shallow views
+- FramePayload (tree, points, imu, odometry, stamps) replaces FrameTree_,
+  FrameGraph, FrameBase and FactorBase
+- ids: frames in [0, MAX_FRAMES) by addFrame, everything else above,
+  assigned from the graph (max id + 1), no counters
+- one visitor (Dijkstra over frames and pgo factors, two lambdas), used by
+  covariance propagation and bundle pruning
+
+### Map I/O
+- the map format on disk changed: one .boss (+ .d with the tree blobs),
+  Map_::read / Map_::write, every object serializes itself;
+  v2.6 maps are not loadable
+- fixes in kd_solver (graph id counter, serialization level -1) and boss
+  (_write id reset, createInstance waits only on placeholders)
+
+### Parameters
+- the Params snapshot structs are gone: each parameter is read with
+  constValue() where it is used, live changes take effect immediately
+
+### ROS2
+- kd_slam_ros: live node, Ros2LiveMessageReader (r_rossub_{kitti,nc,vbr}.conf), publisher
+- Ros2MessagePublisher: play any source (squeezed bags too) to ROS topics
+- the srrg2 ROS bridge is gone from dl.conf: rclcpp is initialized by who needs it
+
+### Tools
+- kd_tumtool: give it a bag and a TUM trajectory (yours, the ground truth, another SLAM),
+  it checks the trajectory against the scans. Neighbouring keyframes and loops are registered
+  pairwise, each match is verified by reprojection, and a summary tells how far the
+  trajectory is from the scans, and where it is worst. odom_range is the travel between two
+  keyframes, loop_range the max distance of a loop. It looks at close pairs only:
+  slow drift does not show up
+- kd_tumtool also writes the map of a trajectory, a cloud with normals, optionally voxelized (voxel_res):
+  -m 1 colored by how much the scans contradict each other, -m 2 without what moves, -m 3 as it is
+- it chooses the scans by the trajectory first, and builds only the trees it needs;
+  one config per sensor: kd_tumtool_{os0-1024,os0-1024_nc,os0-2048,os1-64,hdl-64}.conf
+- kd_mesher: mesh from that cloud. The mode is chosen in the config:
+  preview (supports straight from the tree, in seconds), mc (TSDF + marching cubes), fan (leaves)
+
+### Viewer / output
+- viewer collapsed onto the frame collector; PLY writer out of the main track
+
+### Removed
+- IMU-ESKF, along with the imu parameters (ignored in old configs)
+
+### Determinism
+- bit-identical run to run (SLAM and BA)
+
+### Fixes
+- logSO3 / dlogSO3: stable up to 180 deg. Below 90 deg nothing changes
+- tree loader: topic, stamp and offset of the scans get to the frames again
+- tree loader: with no generator it emits the scans without the tree
+
 ## v2.6.2
 ### Scripts
 - kd_runme.sh: no default configs, SLAM_CONF (and BUNDLE_CONF for the _ba variants) must be set

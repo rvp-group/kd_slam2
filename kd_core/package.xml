@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>kd_core</name>
+  <version>0.0.0</version>
+  <description>core of kd_slam2: serialization, properties, configurables, geometry (from srrg2_core)</description>
+  <maintainer email="grisetti@dis.uniroma1.it">giorgio</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>cmake</buildtool_depend>
+
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>

@@ -1,9 +1,8 @@
 #pragma once
 #include "kd_io/message_reader.h"
+#include "ros_conversions.h"
 #include <rosbag2_cpp/reader.hpp>
 #include <memory>
-#include <rcutils/types/uint8_array.h>
-#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -21,17 +20,16 @@ public:
   std::shared_ptr<MessageBase> readOne() override;
   std::shared_ptr<MessageBase> readOne(const std::string& topic,
                                        uint64_t offset,
-                                       uint64_t stamp_ns) override;
+                                       uint64_t stamp_ns,
+                                       uint64_t stamp_tol_ns=1000) override;
   bool isGood() const override { return _good; }
   bool isOpen() const override { return _good; }
 
 private:
-  using DeserFn = std::function<std::shared_ptr<MessageBase>(const rcutils_uint8_array_t&)>;
 
   // made by rosbag2_transport: decompresses compressed bags, plain otherwise
   std::unique_ptr<rosbag2_cpp::Reader> _reader;
-  std::unordered_map<std::string, DeserFn> _handlers;
+  // [claudio/gg] topic -> deserializzatore, presi da kd_ros::fromRosHandlers()
+  std::unordered_map<std::string, kd_ros::FromRosFn> _handlers;
   bool _good = false;
-
-  static const std::unordered_map<std::string, DeserFn>& typeHandlers();
 };
